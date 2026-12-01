@@ -122,7 +122,7 @@ class PruebasRutas(unittest.TestCase):
         r = self.cli.post("/ventas", json={"forma_pago": "efectivo", "monto_recibido": "600", "partidas": [{"tipo": "producto", "id": p, "cantidad": 1}]})
         self.assertEqual(r.status_code, 200)
         pag = self.cli.get(r.get_json()["url"]).get_data(as_text=True)
-        self.assertIn("$600.00", pag); self.assertIn("$80.00", pag); self.assertIn("Cambio", pag)
+        self.assertIn("$600.00", pag); self.assertIn("$80.00", pag); self.assertIn("cambio", pag.lower())
 
     def test_15_catalogo_alta_por_web_y_ficha(self):
         self.entrar("refacciones")

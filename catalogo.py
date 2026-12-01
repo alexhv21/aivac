@@ -5,49 +5,18 @@ compatibilidad, ubicación en la refaccionaria, proveedor, precios y existencias
 Las existencias solo cambian mediante movimientos de inventario (entrada, salida o ajuste),
 de modo que la bitácora siempre explica el stock actual.
 """
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
+
+import buscar
+import validar
 
 
 class CatalogoError(Exception):
     """Error de validación con mensaje para el usuario."""
 
 
-def _texto(v, nombre, maximo, obligatorio=False):
-    v = (v or "").strip()
-    if obligatorio and not v:
-        raise CatalogoError("%s es obligatorio." % nombre)
-    if len(v) > maximo:
-        raise CatalogoError("%s no puede tener más de %d caracteres." % (nombre, maximo))
-    return v or None
-
-
-def _precio(v, nombre, obligatorio=True):
-    v = str(v if v is not None else "").replace("$", "").replace(",", "").strip()
-    if not v:
-        if obligatorio:
-            raise CatalogoError("%s es obligatorio." % nombre)
-        return Decimal("0.00")
-    try:
-        d = Decimal(v)
-    except InvalidOperation:
-        raise CatalogoError("%s debe ser un número." % nombre)
-    if d < 0 or d > Decimal("99999999.99"):
-        raise CatalogoError("%s debe estar entre 0 y 99,999,999.99." % nombre)
-    return d.quantize(Decimal("0.01"))
-
-
-def _entero(v, nombre, minimo=0, maximo=1000000, obligatorio=True):
-    if v in (None, ""):
-        if obligatorio:
-            raise CatalogoError("%s es obligatorio." % nombre)
-        return 0
-    try:
-        n = int(str(v).strip())
-    except ValueError:
-        raise CatalogoError("%s debe ser un número entero." % nombre)
-    if n < minimo or n > maximo:
-        raise CatalogoError("%s debe estar entre %d y %d." % (nombre, minimo, maximo))
-    return n
+def _entero(v, nombre, minimo=0, maximo=100000, obligatorio=True):
+    return validar.entero(v, nombre, CatalogoError, minimo, maximo, obligatorio, defecto=0)
 
 
 def categorias(cur):
@@ -61,19 +30,21 @@ def proveedores(cur):
 
 
 def listar(cur, texto="", id_categoria=None):
-    """Refacciones con categoría, precio y estatus de existencia, filtradas por texto y categoría."""
-    patron = "%" + texto.strip() + "%"
-    cur.execute("""SELECT p.id_producto, p.codigo, p.nombre, p.marca, p.ubicacion, p.precio_venta, p.stock_actual, p.stock_minimo,
-                          c.nombre AS categoria,
-                          CASE WHEN p.stock_actual = 0 THEN 'sin existencia'
-                               WHEN p.stock_actual <= p.stock_minimo THEN 'reabastecer'
-                               WHEN p.stock_actual <= p.stock_minimo * 1.5 THEN 'próximo al mínimo'
-                               ELSE 'suficiente' END AS estatus
-                     FROM producto p JOIN categoria c ON c.id_categoria = p.id_categoria
-                    WHERE (p.nombre ILIKE %s OR p.codigo ILIKE %s OR COALESCE(p.marca,'') ILIKE %s OR COALESCE(p.compatibilidad,'') ILIKE %s)
-                      AND (%s::int IS NULL OR p.id_categoria = %s::int)
-                    ORDER BY p.nombre""", (patron, patron, patron, patron, id_categoria, id_categoria))
-    return cur.fetchall()
+    """Refacciones con categoría, precio y estatus de existencia. La búsqueda es flexible: por nombre, código,
+    marca, vehículo compatible, ubicación o categoría."""
+    def consulta(q):
+        cond, params = buscar.condicion(["p.nombre", "p.codigo", "p.marca", "p.compatibilidad", "p.ubicacion", "c.nombre"], q)
+        cur.execute("""SELECT p.id_producto, p.codigo, p.nombre, p.marca, p.ubicacion, p.compatibilidad, p.precio_venta,
+                              p.stock_actual, p.stock_minimo, c.nombre AS categoria,
+                              CASE WHEN p.stock_actual = 0 THEN 'sin existencia'
+                                   WHEN p.stock_actual <= p.stock_minimo THEN 'reabastecer'
+                                   WHEN p.stock_actual <= p.stock_minimo * 1.5 THEN 'próximo al mínimo'
+                                   ELSE 'suficiente' END AS estatus
+                         FROM producto p JOIN categoria c ON c.id_categoria = p.id_categoria
+                        WHERE """ + cond + """ AND (%s::int IS NULL OR p.id_categoria = %s::int)
+                        ORDER BY p.nombre""", params + (id_categoria, id_categoria))
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["nombre", "codigo", "marca", "compatibilidad", "categoria"])
 
 
 def obtener(cur, id_producto):
@@ -105,14 +76,16 @@ def guardar(conn, id_usuario, datos, id_producto=None):
     Al crear, la existencia inicial entra como movimiento de «entrada» (referencia ALTA-INICIAL).
     Al editar no se modifica la existencia: para eso se usa registrar_entrada o un ajuste.
     """
-    codigo = _texto(datos.get("codigo"), "El código", 20, True).upper().replace(" ", "")
-    nombre = _texto(datos.get("nombre"), "El nombre", 100, True)
-    marca = _texto(datos.get("marca"), "La marca", 50)
-    descripcion = _texto(datos.get("descripcion"), "Las características", 300)
-    compat = _texto(datos.get("compatibilidad"), "La compatibilidad", 200)
-    ubic = _texto(datos.get("ubicacion"), "La ubicación", 30)
-    compra = _precio(datos.get("precio_compra"), "El precio de compra", obligatorio=False)
-    venta = _precio(datos.get("precio_venta"), "El precio de venta")
+    E = CatalogoError
+    codigo = validar.codigo(datos.get("codigo"), "El código", E)
+    nombre = validar.texto(datos.get("nombre"), "El nombre", E, obligatorio=True, minimo=3, maximo=100)
+    marca = validar.texto(datos.get("marca"), "La marca", E, minimo=2, maximo=50)
+    descripcion = validar.libre(datos.get("descripcion"), "Las características", E, 300)
+    compat = validar.libre(datos.get("compatibilidad"), "La compatibilidad", E, 1000)
+    ubic = validar.texto(datos.get("ubicacion"), "La ubicación", E, maximo=30, patron=validar.PAT_UBICACION,
+                         ayuda=" (use letras, números, espacio, punto, / y -)")
+    compra = validar.importe(datos.get("precio_compra"), "El precio de compra", E, obligatorio=False) or Decimal("0.00")
+    venta = validar.importe(datos.get("precio_venta"), "El precio de venta", E, minimo=Decimal("0.01"))
     minimo = _entero(datos.get("stock_minimo"), "El stock mínimo", obligatorio=False)
     id_cat = _entero(datos.get("id_categoria"), "La categoría", 1)
     id_prov = _entero(datos.get("id_proveedor"), "El proveedor", 1, obligatorio=False) or None
@@ -156,7 +129,7 @@ def guardar(conn, id_usuario, datos, id_producto=None):
 def registrar_entrada(conn, id_usuario, id_producto, cantidad, motivo=""):
     """Suma piezas a la existencia (compra o devolución) dejando constancia en la bitácora."""
     cantidad = _entero(cantidad, "La cantidad", 1, 100000)
-    motivo = _texto(motivo, "El motivo", 38) or "compra"
+    motivo = validar.texto(motivo, "El motivo", CatalogoError, maximo=38) or "compra"
     cur = conn.cursor()
     try:
         cur.execute("SELECT 1 FROM producto WHERE id_producto = %s FOR UPDATE", (id_producto,))

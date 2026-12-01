@@ -1,0 +1,5 @@
+{% if pag.total %}<div class="pag"><span>Mostrando {{ pag.desde }}–{{ pag.hasta }} de {{ pag.total }}</span>
+{% if pag.paginas > 1 %}<nav aria-label="Páginas">
+{% if pag.pagina > 1 %}<a href="{{ url_pagina(pag.pagina - 1) }}">‹ Anterior</a>{% else %}<span class="dis">‹ Anterior</span>{% endif %}
+{% for n in pag.numeros %}{% if n is none %}<span class="pts">…</span>{% elif n == pag.pagina %}<span class="actual" aria-current="page">{{ n }}</span>{% else %}<a href="{{ url_pagina(n) }}">{{ n }}</a>{% endif %}{% endfor %}
+{% if pag.pagina < pag.paginas %}<a href="{{ url_pagina(pag.pagina + 1) }}">Siguiente ›</a>{% else %}<span class="dis">Siguiente ›</span>{% endif %}</nav>{% endif %}</div>{% endif %}

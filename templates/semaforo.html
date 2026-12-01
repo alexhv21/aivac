@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Semáforo de desgaste{% endblock %}
+{% block contenido %}<h2>Semáforo de desgaste</h2>
+<div class="tarjeta"><form method="get" class="fila buscador"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por placas, cliente, vehículo o componente" aria-label="Buscar"></div>
+<div><select name="estado" style="width:100%" aria-label="Estado"><option value="">Todos los estados</option>{% for e in ('rojo','amarillo','verde') %}<option value="{{ e }}" {{ 'selected' if estado==e }}>{{ e|capitalize }}</option>{% endfor %}</select></div>
+<div style="flex:0 0 auto"><button type="submit">Filtrar</button>{% if q or estado %} <a href="{{ url_for('ver_semaforo') }}">Limpiar</a>{% endif %}{% if puede_gerencia %} <a href="{{ url_for('lista_componentes') }}"><button type="button" class="sec">Catálogo de componentes</button></a>{% endif %}</div></form>
+<p class="ayuda" style="margin-bottom:0">El desgaste es el mayor entre los kilómetros recorridos y los días transcurridos, ambos contra el intervalo del componente. Es una guía: la revisión del mecánico manda.</p></div>
+<div class="tarjeta"><table><tr><th>Estado</th><th>Vehículo</th><th>Cliente</th><th>Componente</th><th class="num">Desgaste</th><th class="num">Km desde servicio</th><th class="num">Días</th><th></th></tr>
+{% for f in filas %}<tr><td><span class="pill {{ f.estado }}">{{ f.estado|capitalize }}</span></td><td><b>{{ f.placas }}</b><br><small>{{ f.marca or '' }} {{ f.modelo or '' }}</small></td><td>{{ f.cliente }}</td><td>{{ f.componente }}</td>
+<td class="num"><div class="medidor"><div class="{{ f.estado }}" style="width:{{ [f.desgaste_pct|float, 100]|min }}%"></div></div>{{ '%.0f' % f.desgaste_pct }}%</td>
+<td class="num">{{ '{:,}'.format(f.km_recorridos) }} / {{ '{:,}'.format(f.intervalo_km) }}</td><td class="num">{{ f.dias_transcurridos }} / {{ f.intervalo_dias }}</td>
+<td><a href="{{ url_for('semaforo_vehiculo', id_vehiculo=f.id_vehiculo) }}">Detalle</a></td></tr>
+{% else %}<tr><td colspan="8">No hay componentes en seguimiento con ese criterio.</td></tr>{% endfor %}</table></div>{% include "_paginacion.html" %}{% endblock %}

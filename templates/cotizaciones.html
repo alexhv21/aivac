@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Cotizaciones{% endblock %}
+{% block contenido %}<h2>Cotizaciones</h2>
+<div class="tarjeta"><form method="get" class="fila buscador"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por folio, cliente o estatus" aria-label="Buscar cotizaciones"></div>
+<div style="flex:0 0 auto"><button type="submit">Buscar</button>{% if q %} <a href="{{ url_for('lista_cotizaciones') }}">Limpiar</a>{% endif %} <a href="{{ url_for('nueva_cotizacion') }}"><button type="button">+ Nueva cotización</button></a></div></form></div>
+<div class="tarjeta"><table><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th>Estatus</th><th class="num">Total</th><th></th></tr>
+{% for f in filas %}<tr><td>{{ f.folio|upper }}</td><td>{{ f.fecha|fh }}</td><td>{{ f.cliente }}</td><td>{% if f.estatus == 'vigente' and f.vencida %}<span class="pill rojo">Vencida</span>{% else %}<span class="pill {{ {'vigente':'amarillo','convertida':'verde','cancelada':'rojo'}[f.estatus] }}">{{ f.estatus|capitalize }}</span>{% endif %}</td>
+<td class="num">{{ f.total|mx }}</td><td><a href="{{ url_for('ver_cotizacion', id_cotizacion=f.id_cotizacion) }}">Ver</a></td></tr>
+{% else %}<tr><td colspan="6">Aún no hay cotizaciones.</td></tr>{% endfor %}</table></div>{% include "_paginacion.html" %}{% endblock %}

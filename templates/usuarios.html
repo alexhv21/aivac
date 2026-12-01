@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Usuarios{% endblock %}
+{% block contenido %}<h2>Usuarios y roles</h2>
+<div class="tarjeta"><form method="get" class="fila buscador"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por nombre, usuario o rol"></div>
+<div style="flex:0 0 auto"><button type="submit">Buscar</button>{% if q %} <a href="{{ url_for('lista_usuarios') }}">Limpiar</a>{% endif %} <a href="{{ url_for('form_usuario') }}"><button type="button" class="sec">+ Nuevo usuario</button></a></div></form></div>
+<div class="tarjeta"><table><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th></th></tr>
+{% for f in filas %}<tr><td>{{ f.nombre_completo }}</td><td>{{ f.nombre_usuario }}</td><td>{{ f.rol }}</td><td><span class="pill {{ 'verde' if f.activo else 'rojo' }}">{{ 'Activo' if f.activo else 'Inactivo' }}</span></td><td><a href="{{ url_for('form_usuario', id_usuario=f.id_usuario) }}">Editar</a></td></tr>
+{% else %}<tr><td colspan="5">No se encontraron usuarios.</td></tr>{% endfor %}</table></div>{% include "_paginacion.html" %}{% endblock %}

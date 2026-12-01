@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Asignar entrega{% endblock %}
+{% block contenido %}<h2>Asignar entrega</h2>
+<div class="tarjeta" style="max-width:640px">{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
+<form method="post" class="validar" novalidate><label for="id_venta" class="oblig">Venta a entregar</label><select id="id_venta" name="id_venta" style="width:100%" required data-et="La venta"><option value="">Seleccione…</option>
+{% for v in ventas %}<option value="{{ v.id_venta }}" {{ 'selected' if d.id_venta|string==v.id_venta|string }}>V-{{ '%05d' % v.id_venta }} · {{ v.cliente }} · {{ v.total|mx }} · {{ v.fecha|fh }}</option>{% endfor %}</select>
+<label for="destino" class="oblig">Destino (dirección o referencia)</label><input type="text" id="destino" name="destino" value="{{ d.destino or '' }}" required minlength="5" maxlength="150" data-v="texto" data-et="El destino">
+<div class="fila"><div><label for="id_repartidor" class="oblig">Repartidor</label><select id="id_repartidor" name="id_repartidor" style="width:100%" required data-et="El repartidor"><option value="">Seleccione…</option>{% for r in repartidores %}<option value="{{ r.id_usuario }}" {{ 'selected' if d.id_repartidor|string==r.id_usuario|string }}>{{ r.nombre_completo }}</option>{% endfor %}</select></div>
+</div>
+<p><button type="submit">Asignar</button> <a href="{{ url_for('lista_entregas') }}">Cancelar</a></p></form></div>{% endblock %}

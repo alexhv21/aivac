@@ -10,6 +10,9 @@ Reglas principales (apartados 3.4.4 y 3.4.5 del reporte):
 """
 from decimal import Decimal
 
+import buscar
+import validar
+
 FORMAS_PAGO = ("efectivo", "tarjeta", "transferencia", "credito")
 
 
@@ -19,80 +22,76 @@ class VentaError(Exception):
 
 # ----------------------------------------------------------------------------- consultas
 def buscar_catalogo(cur, texto, limite=15):
-    """Busca refacciones y servicios por nombre o código (HU-02).
+    """Busca refacciones y servicios por nombre, código, marca o compatibilidad (HU-02).
 
+    La búsqueda es flexible (sin acentos, por palabras sueltas y con tolerancia a errores de captura).
     Devuelve una lista de diccionarios con: tipo ('producto' o 'servicio'), id, codigo,
     nombre, precio y existencia (None para servicios, que no manejan inventario).
     """
-    patron = "%" + texto.strip() + "%"
-    cur.execute(
-        """SELECT 'producto' AS tipo, id_producto AS id, codigo, nombre, marca,
-                  precio_venta AS precio, stock_actual AS existencia
-             FROM producto
-            WHERE nombre ILIKE %s OR codigo ILIKE %s
-            ORDER BY nombre LIMIT %s""", (patron, patron, limite))
-    productos = cur.fetchall()
-    cur.execute(
-        """SELECT 'servicio' AS tipo, id_servicio AS id, '' AS codigo, nombre, NULL AS marca,
-                  precio_base AS precio, NULL AS existencia
-             FROM servicio WHERE nombre ILIKE %s ORDER BY nombre LIMIT %s""", (patron, limite))
-    return list(productos) + list(cur.fetchall())
+    def consulta(q):
+        cond, params = buscar.condicion(["nombre", "codigo", "marca", "compatibilidad"], q)
+        cur.execute("""SELECT 'producto' AS tipo, id_producto AS id, codigo, nombre, marca,
+                              precio_venta AS precio, stock_actual AS existencia, compatibilidad
+                         FROM producto WHERE """ + cond + """ ORDER BY nombre""", params)
+        productos = cur.fetchall()
+        cond, params = buscar.condicion(["nombre"], q)
+        cur.execute("""SELECT 'servicio' AS tipo, id_servicio AS id, '' AS codigo, nombre, NULL AS marca,
+                              precio_base AS precio, NULL AS existencia, NULL AS compatibilidad
+                         FROM servicio WHERE """ + cond + """ ORDER BY nombre""", params)
+        return list(productos) + list(cur.fetchall())
+    filas = buscar.con_respaldo(consulta, texto, ["nombre", "codigo", "marca", "compatibilidad"])
+    return filas[:limite]
 
 
 def buscar_clientes(cur, texto, limite=10):
-    """Busca clientes por nombre, teléfono o placas de alguno de sus vehículos."""
-    patron = "%" + texto.strip() + "%"
-    cur.execute(
-        """SELECT DISTINCT c.id_cliente, c.nombre, c.tipo_cliente, c.telefono
-             FROM cliente c LEFT JOIN vehiculo v ON v.id_cliente = c.id_cliente
-            WHERE c.nombre ILIKE %s OR c.telefono ILIKE %s OR v.placas ILIKE %s
-            ORDER BY c.nombre LIMIT %s""", (patron, patron, patron, limite))
-    return cur.fetchall()
+    """Busca clientes por nombre, teléfono o placas/marca/modelo de alguno de sus vehículos."""
+    def consulta(q):
+        cond, params = buscar.condicion(["c.nombre", "c.telefono", "v.placas", "v.marca", "v.modelo"], q)
+        cur.execute("""SELECT c.id_cliente, c.nombre, c.tipo_cliente, c.telefono
+                         FROM cliente c LEFT JOIN vehiculo v ON v.id_cliente = c.id_cliente
+                        WHERE """ + cond + """ GROUP BY c.id_cliente ORDER BY c.nombre""", params)
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["nombre", "telefono"])[:limite]
 
 
-def inventario(cur):
-    """Existencias con su estatus: suficiente, próximo al mínimo, reabastecer o sin existencia."""
-    cur.execute("""SELECT codigo, nombre, stock_actual, stock_minimo,
-                          CASE WHEN stock_actual = 0 THEN 'sin existencia'
-                               WHEN stock_actual <= stock_minimo THEN 'reabastecer'
-                               WHEN stock_actual <= stock_minimo * 1.5 THEN 'próximo al mínimo'
-                               ELSE 'suficiente' END AS estatus
-                     FROM producto ORDER BY nombre""")
-    return cur.fetchall()
+def inventario(cur, texto="", estatus=None):
+    """Existencias con su estatus (suficiente, próximo al mínimo, reabastecer o sin existencia); filtro por texto y estatus."""
+    def consulta(q):
+        cond, params = buscar.condicion(["codigo", "nombre", "marca", "compatibilidad"], q)
+        cur.execute("""SELECT * FROM (SELECT codigo, nombre, stock_actual, stock_minimo,
+                              CASE WHEN stock_actual = 0 THEN 'sin existencia'
+                                   WHEN stock_actual <= stock_minimo THEN 'reabastecer'
+                                   WHEN stock_actual <= stock_minimo * 1.5 THEN 'próximo al mínimo'
+                                   ELSE 'suficiente' END AS estatus, marca, compatibilidad
+                         FROM producto WHERE """ + cond + """) t
+                        WHERE (%s::text IS NULL OR estatus = %s::text) ORDER BY nombre""", params + (estatus, estatus))
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["codigo", "nombre", "marca", "compatibilidad"])
 
 
 # ----------------------------------------------------------------------------- registro
 def _validar_partidas(partidas):
     """Normaliza y valida las partidas recibidas; lanza VentaError si algo es inválido."""
-    if not partidas:
+    if not partidas or not isinstance(partidas, list):
         raise VentaError("Agregue al menos una refacción o servicio a la venta.")
+    if len(partidas) > 100:
+        raise VentaError("Una venta no puede tener más de 100 partidas.")
     limpias = []
     for p in partidas:
-        try:
-            cantidad = int(p.get("cantidad", 0))
-            ident = int(p.get("id"))
-        except (TypeError, ValueError):
-            raise VentaError("Una de las partidas tiene datos inválidos.")
-        if p.get("tipo") not in ("producto", "servicio"):
+        if not isinstance(p, dict) or p.get("tipo") not in ("producto", "servicio"):
             raise VentaError("El tipo de partida debe ser producto o servicio.")
-        if cantidad <= 0:
-            raise VentaError("La cantidad de cada partida debe ser mayor que cero.")
+        ident = validar.entero(p.get("id"), "La partida", VentaError, 1, 2147483647)
+        cantidad = validar.entero(p.get("cantidad"), "La cantidad de cada partida", VentaError, 1, 9999)
         limpias.append({"tipo": p["tipo"], "id": ident, "cantidad": cantidad})
     return limpias
 
 
 def _dinero(valor, nombre):
     """Convierte a Decimal con dos decimales un importe recibido del navegador."""
-    try:
-        d = Decimal(str(valor).replace("$", "").replace(",", "").strip())
-    except Exception:
-        raise VentaError("%s no es un importe válido." % nombre)
-    if d < 0 or d > Decimal("9999999.99"):
-        raise VentaError("%s no es un importe válido." % nombre)
-    return d.quantize(Decimal("0.01"))
+    return validar.importe(valor, nombre, VentaError, maximo=Decimal("9999999.99"))
 
 
-def registrar_venta(conn, id_usuario, id_cliente, forma_pago, partidas, monto_recibido=None):
+def registrar_venta(conn, id_usuario, id_cliente, forma_pago, partidas, monto_recibido=None, id_cotizacion=None):
     """Registra una venta completa (HU-02, HU-03, HU-08) y devuelve su identificador.
 
     Pasos, todos dentro de la misma transacción:
@@ -146,6 +145,12 @@ def registrar_venta(conn, id_usuario, id_cliente, forma_pago, partidas, monto_re
                                  % ("{:,.2f}".format(monto_recibido), "{:,.2f}".format(total)))
             cur.execute("UPDATE venta SET monto_recibido = %s, cambio = %s WHERE id_venta = %s",
                         (monto_recibido, monto_recibido - total, id_venta))
+        if id_cotizacion is not None:   # cotización que se convierte: se marca en la misma transacción
+            cur.execute("SELECT estatus FROM cotizacion WHERE id_cotizacion = %s FOR UPDATE", (id_cotizacion,))
+            c = cur.fetchone()
+            if c is None or c["estatus"] != "vigente":
+                raise VentaError("La cotización ya no está vigente.")
+            cur.execute("UPDATE cotizacion SET estatus = 'convertida', id_venta = %s WHERE id_cotizacion = %s", (id_venta, id_cotizacion))
         conn.commit()
         return id_venta
     except Exception:
@@ -173,9 +178,15 @@ def comprobante(cur, id_venta):
     return cab, cur.fetchall(), cab["total"]
 
 
-def ventas_recientes(cur, limite=10):
-    """Últimas ventas registradas con su total (para el historial)."""
-    cur.execute("""SELECT t.id_venta, t.fecha, t.forma_pago, t.total, COALESCE(c.nombre, 'Mostrador') AS cliente
-                     FROM v_venta_total t LEFT JOIN cliente c ON c.id_cliente = t.id_cliente
-                    ORDER BY t.id_venta DESC LIMIT %s""", (limite,))
-    return cur.fetchall()
+def ventas_recientes(cur, limite=10, texto=""):
+    """Ventas registradas con su total, de la más reciente a la más antigua (limite=None: todas).
+    Búsqueda flexible por folio, cliente o forma de pago."""
+    def consulta(q):
+        cond, params = buscar.condicion(["'v-' || lpad(t.id_venta::text, 5, '0')", "COALESCE(c.nombre, 'mostrador')", "t.forma_pago"], q)
+        cur.execute("""SELECT t.id_venta, t.fecha, t.forma_pago, t.total, COALESCE(c.nombre, 'Mostrador') AS cliente,
+                              'v-' || lpad(t.id_venta::text, 5, '0') AS folio
+                         FROM v_venta_total t LEFT JOIN cliente c ON c.id_cliente = t.id_cliente
+                        WHERE """ + cond + """ ORDER BY t.id_venta DESC""" + (" LIMIT %s" if limite else ""),
+                    params + ((limite,) if limite else ()))
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["folio", "cliente", "forma_pago"])

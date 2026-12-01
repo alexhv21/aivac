@@ -11,6 +11,22 @@ set "BD_PUERTO=5432"
 rem Clave que protege las sesiones del navegador (cualquier texto largo)
 set "AIVAC_SECRET=aivac-clave-2026"
 
+rem Datos que salen impresos en el ticket (deje vacio lo que no quiera mostrar)
+set "AIVAC_NEGOCIO=Taller de Alineacion y Balanceo Castellanos"
+set "AIVAC_DIRECCION=Oaxaca, Oax."
+set "AIVAC_TELEFONO="
+set "AIVAC_RFC="
+set "AIVAC_MENSAJE_TICKET=Vuelva pronto. Su carro en buenas manos."
+
+rem Envio automatico de recordatorios (deje vacio lo que no use; sin esto se envian a mano con el enlace)
+rem  Correo (SMTP). Gmail: host smtp.gmail.com, puerto 587 y una "contrasena de aplicacion"
+set "AIVAC_SMTP_HOST="
+set "AIVAC_SMTP_PUERTO=587"
+set "AIVAC_SMTP_USUARIO="
+set "AIVAC_SMTP_CLAVE="
+rem  Envio automatico cada hora a TODOS los que cumplan (0 = no, usted elige a quien enviar; 1 = si). Dejelo en 0 mientras use datos de ejemplo.
+set "AIVAC_AUTO_RECORDATORIOS=0"
+
 set "AIVAC_DSN=dbname=%BD_NOMBRE% user=%BD_USUARIO% password=%BD_CLAVE% host=%BD_HOST% port=%BD_PUERTO%"
 
 rem Busca Python: primero el lanzador "py", si no existe usa "python"

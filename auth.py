@@ -8,6 +8,9 @@ from werkzeug.security import check_password_hash
 ROLES_VENTAS = ("Gerente Administrativa", "Jefe de Refaccionaria")
 ROLES_INVENTARIO = ("Gerente Principal", "Gerente Administrativa", "Jefe de Refaccionaria")
 ROLES_CLIENTES = ("Gerente Principal", "Gerente Administrativa", "Jefe de Refaccionaria")
+ROLES_GERENCIA = ("Gerente Principal", "Gerente Administrativa")          # catálogo de componentes, tablero
+ROLES_ADMIN = ("Gerente Principal",)                                       # usuarios y roles (RF-28)
+ROLES_ENTREGAS = ROLES_INVENTARIO + ("Repartidor",)                        # el repartidor solo ve sus entregas
 # Órdenes de trabajo: el mecánico solo ve y trabaja las órdenes que se le asignaron
 ROLES_ORDENES = ("Gerente Principal", "Gerente Administrativa", "Jefe de Refaccionaria", "Mecánico")
 

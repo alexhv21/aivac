@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Entregas{% endblock %}
+{% block contenido %}<h2>{{ 'Mis entregas' if solo_mias else 'Entregas' }}</h2>
+<div class="tarjeta"><form method="get" class="fila buscador"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por destino, cliente, folio o repartidor"></div>
+<div><select name="estatus" style="width:100%" aria-label="Estatus"><option value="">Todas</option>{% for e,t in (('pendiente','Pendientes'),('entregada','Entregadas'),('no_entregada','No entregadas')) %}<option value="{{ e }}" {{ 'selected' if estatus==e }}>{{ t }}</option>{% endfor %}</select></div>
+<div style="flex:0 0 auto"><button type="submit">Filtrar</button>{% if puede_asignar %} <a href="{{ url_for('nueva_entrega') }}"><button type="button" class="sec">+ Asignar entrega</button></a>{% endif %}</div></form></div>
+{% for f in filas %}<div class="tarjeta entrega"><div class="fila" style="align-items:flex-start"><div style="flex:2"><b>{{ f.folio|upper }}</b> · {{ f.cliente }}<br><span style="color:#5b6b86">Destino: {{ f.destino }}</span><br>
+<small>{% if not solo_mias %}Repartidor: {{ f.repartidor }} · {% endif %}Asignada: {{ f.fecha_asignacion|fh }}{% if f.placas %} · Unidad {{ f.placas }}{% endif %}</small></div>
+<div style="flex:0 0 auto"><span class="pill {{ {'pendiente':'amarillo','entregada':'verde','no_entregada':'rojo'}[f.estatus] }}">{{ {'pendiente':'Pendiente','entregada':'Entregada','no_entregada':'No entregada'}[f.estatus] }}</span></div></div>
+{% if f.estatus == 'pendiente' %}<form method="post" action="{{ url_for('confirmar_entrega', id_entrega=f.id_entrega) }}" class="validar" novalidate style="margin-top:8px">
+<div class="fila"><div style="flex:2"><label for="ob{{ f.id_entrega }}">Observaciones</label><input type="text" id="ob{{ f.id_entrega }}" name="observaciones" maxlength="300" data-v="libre" data-et="Las observaciones"></div></div>
+<p style="margin-bottom:0"><button name="resultado" value="entregada" type="submit">Confirmar entrega</button> <button name="resultado" value="no_entregada" type="submit" class="sec" data-libre="1" formnovalidate>No se pudo entregar</button></p></form>
+{% elif f.fecha_entrega %}<small>Cerrada: {{ f.fecha_entrega|fh }}{% if f.kilometraje is not none %} · {{ '{:,}'.format(f.kilometraje) }} km{% endif %}{% if f.observaciones %} · {{ f.observaciones }}{% endif %}</small>{% endif %}</div>
+{% else %}<div class="tarjeta">No hay entregas con ese criterio.</div>{% endfor %}{% include "_paginacion.html" %}{% endblock %}

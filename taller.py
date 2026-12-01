@@ -6,6 +6,9 @@ Los errores de validación se reportan con TallerError, con un mensaje apto para
 """
 import re
 
+import buscar
+import validar
+
 TIPOS_CLIENTE = ("particular", "flotilla", "taller")
 TIPOS_USO = ("particular", "reparto")
 ESTATUS_ORDEN = ("abierta", "en_proceso", "terminada", "entregada", "cancelada")
@@ -46,13 +49,16 @@ def _entero(valor, nombre, minimo, maximo=None, obligatorio=True):
 
 # --------------------------------------------------------------------------- clientes
 def listar_clientes(cur, texto=""):
-    """Clientes con su número de vehículos, filtrados por nombre o teléfono."""
-    cur.execute("""SELECT c.id_cliente, c.nombre, c.tipo_cliente, c.telefono, c.correo,
-                          COUNT(v.id_vehiculo) AS vehiculos
-                     FROM cliente c LEFT JOIN vehiculo v ON v.id_cliente = c.id_cliente
-                    WHERE c.nombre ILIKE %s OR COALESCE(c.telefono, '') LIKE %s
-                    GROUP BY c.id_cliente ORDER BY c.nombre""", ("%" + texto.strip() + "%", "%" + texto.strip() + "%"))
-    return cur.fetchall()
+    """Clientes con su número de vehículos. La búsqueda es flexible (ver buscar.py): por nombre, teléfono o correo."""
+    def consulta(q):
+        cond, params = buscar.condicion(["c.nombre", "c.telefono", "c.correo", "c.tipo_cliente"], q)
+        cur.execute("""SELECT c.id_cliente, c.nombre, c.tipo_cliente, c.telefono, c.correo,
+                              COUNT(v.id_vehiculo) AS vehiculos
+                         FROM cliente c LEFT JOIN vehiculo v ON v.id_cliente = c.id_cliente
+                        WHERE """ + cond + """
+                        GROUP BY c.id_cliente ORDER BY c.nombre""", params)
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["nombre", "telefono", "correo"])
 
 
 def obtener_cliente(cur, id_cliente):
@@ -62,19 +68,13 @@ def obtener_cliente(cur, id_cliente):
 
 def guardar_cliente(conn, datos, id_cliente=None):
     """Crea (id_cliente=None) o actualiza un cliente y devuelve su id."""
-    nombre = _texto(datos.get("nombre"), "El nombre", True)
+    nombre = validar.nombre(datos.get("nombre"), "El nombre", TallerError)
     tipo = datos.get("tipo_cliente")
     if tipo not in TIPOS_CLIENTE:
         raise TallerError("Seleccione un tipo de cliente válido (particular, flotilla o taller).")
-    telefono = _texto(datos.get("telefono"), "El teléfono", maximo=15)
-    if telefono and not re.fullmatch(r"\d{10}", re.sub(r"[\s\-()]", "", telefono)):
-        raise TallerError("El teléfono debe tener 10 dígitos.")
-    if telefono:
-        telefono = re.sub(r"[\s\-()]", "", telefono)
-    correo = _texto(datos.get("correo"), "El correo")
-    if correo and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", correo):
-        raise TallerError("El correo no tiene un formato válido.")
     acepta = bool(datos.get("acepta_notificaciones"))
+    telefono = validar.telefono(datos.get("telefono"), "El teléfono", TallerError, obligatorio=acepta)
+    correo = validar.correo(datos.get("correo"), "El correo", TallerError, obligatorio=True)
     cur = conn.cursor()
     try:
         if id_cliente is None:
@@ -95,12 +95,15 @@ def guardar_cliente(conn, datos, id_cliente=None):
 
 # --------------------------------------------------------------------------- vehículos
 def listar_vehiculos(cur, texto="", id_cliente=None):
-    cur.execute("""SELECT v.*, c.nombre AS cliente
-                     FROM vehiculo v JOIN cliente c ON c.id_cliente = v.id_cliente
-                    WHERE (v.placas ILIKE %s OR COALESCE(v.marca,'') ILIKE %s OR COALESCE(v.modelo,'') ILIKE %s OR c.nombre ILIKE %s)
-                      AND (%s::int IS NULL OR v.id_cliente = %s::int)
-                    ORDER BY v.placas""", (("%" + texto.strip() + "%",) * 4) + (id_cliente, id_cliente))
-    return cur.fetchall()
+    """Vehículos con su cliente; búsqueda flexible por placas, marca, modelo, año o cliente."""
+    def consulta(q):
+        cond, params = buscar.condicion(["v.placas", "v.marca", "v.modelo", "v.anio", "c.nombre"], q)
+        cur.execute("""SELECT v.*, c.nombre AS cliente
+                         FROM vehiculo v JOIN cliente c ON c.id_cliente = v.id_cliente
+                        WHERE """ + cond + """ AND (%s::int IS NULL OR v.id_cliente = %s::int)
+                        ORDER BY v.placas""", params + (id_cliente, id_cliente))
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["placas", "marca", "modelo", "anio", "cliente"])
 
 
 def obtener_vehiculo(cur, id_vehiculo):
@@ -112,14 +115,15 @@ def obtener_vehiculo(cur, id_vehiculo):
 def guardar_vehiculo(conn, datos, id_vehiculo=None):
     """Crea o actualiza un vehículo. Las placas son únicas y se guardan en mayúsculas."""
     id_cliente = _entero(datos.get("id_cliente"), "El cliente", 1)
-    placas = _texto(datos.get("placas"), "Las placas", True, 10).upper().replace(" ", "")
-    marca = _texto(datos.get("marca"), "La marca", maximo=30)
-    modelo = _texto(datos.get("modelo"), "El modelo", maximo=40)
-    anio = _entero(datos.get("anio"), "El año", 1950, 2100, obligatorio=False)
+    placas = validar.placas(datos.get("placas"), "Las placas", TallerError)
+    marca = validar.texto(datos.get("marca"), "La marca", TallerError, obligatorio=True, minimo=2, maximo=30)
+    modelo = validar.texto(datos.get("modelo"), "El modelo", TallerError, obligatorio=True, minimo=1, maximo=40)
+    anio = validar.entero(datos.get("anio"), "El año", TallerError, 1950, validar.anio_valido())
     uso = datos.get("tipo_uso") or "particular"
     if uso not in TIPOS_USO:
         raise TallerError("Seleccione un tipo de uso válido (particular o reparto).")
-    km = _entero(datos.get("kilometraje_actual") or 0, "El kilometraje", 0, 3000000)
+    km = validar.entero(datos.get("kilometraje_actual") if datos.get("kilometraje_actual") not in (None, "") else 0,
+                        "El kilometraje", TallerError, 0, 3000000)
     cur = conn.cursor()
     try:
         if obtener_cliente(cur, id_cliente) is None:
@@ -152,26 +156,31 @@ def mecanicos(cur):
     return cur.fetchall()
 
 
-def listar_ordenes(cur, estatus=None, id_mecanico=None):
-    cur.execute("""SELECT o.id_orden, o.fecha_ingreso, o.estatus, v.placas, v.marca, v.modelo, c.nombre AS cliente,
-                          m.nombre_completo AS mecanico,
-                          COALESCE((SELECT SUM(d.precio_aplicado) FROM detalle_orden_servicio d WHERE d.id_orden = o.id_orden), 0)
-                        + COALESCE((SELECT SUM(s.cantidad * p.precio_venta) FROM solicitud_refaccion s
-                                      JOIN producto p ON p.id_producto = s.id_producto
-                                     WHERE s.id_orden = o.id_orden AND s.estatus = 'surtida'), 0) AS total
-                     FROM orden_trabajo o JOIN vehiculo v ON v.id_vehiculo = o.id_vehiculo
-                     JOIN cliente c ON c.id_cliente = v.id_cliente JOIN usuario m ON m.id_usuario = o.id_mecanico
-                    WHERE (%s::text IS NULL OR o.estatus = %s::text) AND (%s::int IS NULL OR o.id_mecanico = %s::int)
-                    ORDER BY o.fecha_ingreso DESC, o.id_orden DESC LIMIT 200""", (estatus, estatus, id_mecanico, id_mecanico))
-    return cur.fetchall()
+def listar_ordenes(cur, estatus=None, id_mecanico=None, texto=""):
+    """Órdenes de trabajo con su total; búsqueda flexible por folio, placas, cliente, vehículo o mecánico."""
+    def consulta(q):
+        cond, params = buscar.condicion(["'ot-' || lpad(o.id_orden::text, 5, '0')", "v.placas", "v.marca", "v.modelo",
+                                         "c.nombre", "m.nombre_completo"], q)
+        cur.execute("""SELECT o.id_orden, o.fecha_ingreso, o.estatus, v.placas, v.marca, v.modelo, c.nombre AS cliente,
+                              m.nombre_completo AS mecanico, 'ot-' || lpad(o.id_orden::text, 5, '0') AS folio,
+                              COALESCE((SELECT SUM(d.precio_aplicado) FROM detalle_orden_servicio d WHERE d.id_orden = o.id_orden), 0)
+                            + COALESCE((SELECT SUM(s.cantidad * p.precio_venta) FROM solicitud_refaccion s
+                                          JOIN producto p ON p.id_producto = s.id_producto
+                                         WHERE s.id_orden = o.id_orden AND s.estatus = 'surtida'), 0) AS total
+                         FROM orden_trabajo o JOIN vehiculo v ON v.id_vehiculo = o.id_vehiculo
+                         JOIN cliente c ON c.id_cliente = v.id_cliente JOIN usuario m ON m.id_usuario = o.id_mecanico
+                        WHERE """ + cond + """ AND (%s::text IS NULL OR o.estatus = %s::text) AND (%s::int IS NULL OR o.id_mecanico = %s::int)
+                        ORDER BY o.fecha_ingreso DESC, o.id_orden DESC""", params + (estatus, estatus, id_mecanico, id_mecanico))
+        return cur.fetchall()
+    return buscar.con_respaldo(consulta, texto, ["folio", "placas", "marca", "modelo", "cliente", "mecanico"])
 
 
 def crear_orden(conn, id_vehiculo, id_mecanico, kilometraje, observaciones=""):
     """Abre una orden de trabajo para un vehículo y devuelve su id."""
     id_vehiculo = _entero(id_vehiculo, "El vehículo", 1)
     id_mecanico = _entero(id_mecanico, "El mecánico", 1)
-    km = _entero(kilometraje, "El kilometraje de ingreso", 0, 3000000)
-    obs = _texto(observaciones, "Las observaciones", maximo=1000)
+    km = validar.entero(kilometraje, "El kilometraje de ingreso", TallerError, 0, 3000000)
+    obs = validar.libre(observaciones, "Las observaciones", TallerError, 1000)
     cur = conn.cursor()
     try:
         veh = obtener_vehiculo(cur, id_vehiculo)
@@ -264,7 +273,7 @@ def solicitar_refaccion(conn, id_usuario, id_orden, id_producto, cantidad):
     """Solicita una refacción para la orden. Si hay existencia se surte y descuenta el stock; si no, queda
     registrada como «sin existencia». Devuelve el estatus de la solicitud ('surtida' o 'sin_existencia')."""
     id_producto = _entero(id_producto, "La refacción", 1)
-    cantidad = _entero(cantidad, "La cantidad", 1, 999)
+    cantidad = validar.entero(cantidad, "La cantidad", TallerError, 1, 999)
     cur = conn.cursor()
     try:
         _orden_editable(cur, id_orden)
@@ -304,6 +313,14 @@ def cambiar_estatus(conn, id_usuario, id_orden, nuevo):
             cur.execute("UPDATE orden_trabajo SET estatus = 'entregada', fecha_entrega = now() WHERE id_orden = %s", (id_orden,))
             cur.execute("UPDATE vehiculo SET kilometraje_actual = GREATEST(kilometraje_actual, %s) WHERE id_vehiculo = %s",
                         (o["kilometraje_ingreso"], o["id_vehiculo"]))
+            # El semáforo se actualiza solo: cada servicio de la orden renueva los componentes que le corresponden.
+            cur.execute("""INSERT INTO seguimiento_componente (id_vehiculo, id_componente, km_ultimo_servicio, fecha_ultimo_servicio)
+                           SELECT DISTINCT %s, sc.id_componente, %s, CURRENT_DATE
+                             FROM detalle_orden_servicio d JOIN servicio_componente sc ON sc.id_servicio = d.id_servicio
+                            WHERE d.id_orden = %s
+                           ON CONFLICT (id_vehiculo, id_componente)
+                           DO UPDATE SET km_ultimo_servicio = EXCLUDED.km_ultimo_servicio, fecha_ultimo_servicio = EXCLUDED.fecha_ultimo_servicio""",
+                        (o["id_vehiculo"], o["kilometraje_ingreso"], id_orden))
         else:
             cur.execute("UPDATE orden_trabajo SET estatus = %s WHERE id_orden = %s", (nuevo, id_orden))
         if nuevo == "cancelada":

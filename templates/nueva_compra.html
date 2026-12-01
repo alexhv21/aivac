@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Registrar compra{% endblock %}
+{% block contenido %}<h2>Registrar compra</h2><div id="msg"></div>
+<div class="tarjeta"><h3>1. Proveedor y documento</h3><div class="fila"><div><label for="prov" class="oblig">Proveedor</label><select id="prov" style="width:100%"><option value="">Seleccione…</option>{% for p in proveedores %}<option value="{{ p.id_proveedor }}">{{ p.nombre }}</option>{% endfor %}</select></div>
+<div><label for="ref">Folio de factura o remisión</label><input type="text" id="ref" maxlength="40" autocomplete="off"></div></div></div>
+<div class="tarjeta"><h3>2. Refacciones recibidas</h3><input type="search" id="q" placeholder="Buscar refacción por nombre, código o marca (mínimo 2 letras)…" autocomplete="off" maxlength="60">
+<div id="res" class="res" hidden></div>
+<table style="margin-top:12px"><thead><tr><th>Refacción</th><th class="num">Existencia</th><th class="num">Cantidad</th><th class="num">Costo unit.</th><th class="num">Importe</th><th></th></tr></thead>
+<tbody id="partidas"><tr><td colspan="6" style="color:#5b6b86">Aún no hay partidas.</td></tr></tbody></table>
+<div class="total" id="total">$0.00</div>
+<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="actcosto" checked> Actualizar el precio de compra de cada refacción con este costo</label>
+<label for="obs">Observaciones</label><textarea id="obs" rows="2" maxlength="300"></textarea>
+<p style="text-align:right;margin-bottom:0"><button id="confirmar">Registrar compra y dar entrada al inventario</button></p></div>
+<script>
+const $ = id => document.getElementById(id);
+const dinero = n => '$' + n.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lista = [];
+const msg = (t, tipo) => { $('msg').innerHTML = t ? '<div class="aviso ' + tipo + '">' + esc(t) + '</div>' : ''; };
+const total = () => lista.reduce((s, p) => s + p.costo * p.cantidad, 0);
+function pintar() {
+  $('partidas').innerHTML = lista.length ? lista.map((p, i) => '<tr><td>' + esc(p.nombre) + ' <small style="color:#5b6b86">' + esc(p.codigo || '') + '</small></td><td class="num">' + p.existencia + '</td>' +
+    '<td class="num"><input type="text" inputmode="numeric" maxlength="6" value="' + p.cantidad + '" style="width:80px" data-i="' + i + '" data-c="cantidad" aria-label="Cantidad"></td>' +
+    '<td class="num"><input type="text" inputmode="decimal" maxlength="10" value="' + p.costo.toFixed(2) + '" style="width:100px" data-i="' + i + '" data-c="costo" aria-label="Costo"></td>' +
+    '<td class="num">' + dinero(p.costo * p.cantidad) + '</td><td><button class="sec quitar" data-i="' + i + '">Quitar</button></td></tr>').join('')
+    : '<tr><td colspan="6" style="color:#5b6b86">Aún no hay partidas.</td></tr>';
+  $('total').textContent = dinero(total());
+}
+let t; $('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => {
+  const q = $('q').value; if (q.trim().length < 2) { $('res').hidden = true; return; }
+  const d = await (await fetch('/api/refacciones?q=' + encodeURIComponent(q))).json();
+  $('res').hidden = false; $('res').innerHTML = d.length ? d.map(r => '<div data-r=\'' + esc(JSON.stringify(r)) + '\'><span>' + esc(r.nombre) + (r.marca ? ' · ' + esc(r.marca) : '') + ' · ' + esc(r.codigo) + '</span><span>costo ' + dinero(r.costo) + ' · exist. ' + r.existencia + '</span></div>').join('') : '<div class="sin">Sin resultados</div>';
+}, 200); });
+$('res').addEventListener('click', e => { const d = e.target.closest('[data-r]'); if (!d) return; const r = JSON.parse(d.dataset.r);
+  if (!lista.find(p => p.id === r.id)) lista.push({id: r.id, nombre: r.nombre, codigo: r.codigo, existencia: r.existencia, cantidad: 1, costo: r.costo});
+  $('res').hidden = true; $('q').value = ''; msg(''); pintar(); });
+$('partidas').addEventListener('input', e => { const c = e.target.dataset.c; if (!c) return; let v = e.target.value;
+  if (c === 'cantidad') { v = v.replace(/[^0-9]/g, ''); } else { v = v.replace(/[^0-9.]/g, ''); const p = v.split('.'); if (p.length > 1) v = p[0] + '.' + p.slice(1).join('').slice(0, 2); }
+  if (v !== e.target.value) e.target.value = v; });
+$('partidas').addEventListener('change', e => { const c = e.target.dataset.c; if (!c) return; const p = lista[e.target.dataset.i];
+  const n = parseFloat(e.target.value); if (c === 'cantidad') p.cantidad = n >= 1 ? Math.min(n, 100000) : 1; else p.costo = n >= 0 ? n : 0; pintar(); });
+$('partidas').addEventListener('click', e => { if (e.target.classList.contains('quitar')) { lista.splice(e.target.dataset.i, 1); pintar(); } });
+$('q').addEventListener('focus', () => { if (!$('prov').value) { msg('Primero seleccione el proveedor.', 'err'); $('prov').focus(); } });
+$('confirmar').addEventListener('click', async () => {
+  if (!$('prov').value) { msg('Seleccione el proveedor.', 'err'); $('prov').focus(); return; }
+  if (!lista.length) { msg('Agregue al menos una refacción.', 'err'); $('q').focus(); return; }
+  $('confirmar').disabled = true;
+  const r = await fetch('/compras', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id_proveedor: $('prov').value, referencia: $('ref').value,
+    observaciones: $('obs').value, actualizar_costo: $('actcosto').checked, partidas: lista.map(p => ({id_producto: p.id, cantidad: p.cantidad, costo: p.costo.toFixed(2)}))})});
+  const d = await r.json(); if (d.ok) location = d.url; else { msg(d.error, 'err'); $('confirmar').disabled = false; }
+});
+</script>{% endblock %}

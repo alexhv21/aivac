@@ -69,8 +69,11 @@ class PruebasApp(unittest.TestCase):
 
     def test_10_inventario_refleja_la_venta(self):
         self.entrar("refacciones")
-        self.cli.post("/ventas", json={"forma_pago": "efectivo", "partidas": [{"tipo": "producto", "id": 1, "cantidad": 3}]})
-        html = self.cli.get("/inventario").get_data(as_text=True)
+        r = self.cli.post("/ventas", json={"forma_pago": "tarjeta", "partidas": [{"tipo": "producto", "id": 1, "cantidad": 3}]})
+        self.assertEqual(r.status_code, 200)
+        # el inventario está paginado: se busca por código para ver la fila en la primera página
+        html = self.cli.get("/inventario?q=BAL-001").get_data(as_text=True)
+        self.assertIn("<td>BAL-001</td>", html)
         self.assertIn("<b>%d</b>" % (self.stock_inicial - 3), html)
 
     def test_11_la_contrasena_no_se_guarda_en_texto_plano(self):

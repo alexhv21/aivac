@@ -119,7 +119,7 @@ def cargar(conn):
     cur = conn.cursor()
     cur.execute("SELECT count(*) AS n FROM usuario")
     if cur.fetchone()["n"]:
-        print("La base ya tiene datos; no se cargó nada (para empezar de cero, recree la base y ejecute aivac_schema.sql).")
+        print("La base ya tiene los datos base; no se repitieron (para empezar de cero, recree la base y ejecute aivac_schema.sql).")
         return False
     rnd = random.Random(2026)
     hash_demo = generate_password_hash(CONTRASENA_DEMO)
@@ -244,8 +244,55 @@ def cargar(conn):
     return True
 
 
+def cargar_sprint45(conn):
+    """Datos DEMO de los Sprints 4 y 5 (compras, cotización, entrega, recordatorio). Se puede ejecutar sobre una base ya cargada;
+    no repite nada si ya existen compras."""
+    cur = conn.cursor()
+    cur.execute("SELECT count(*) AS n FROM compra")
+    if cur.fetchone()["n"] or not cargar_hay_datos(cur):
+        return False
+    cur.execute("SELECT id_usuario FROM usuario WHERE nombre_usuario = 'refacciones'"); jefe = cur.fetchone()["id_usuario"]
+    cur.execute("SELECT id_usuario FROM usuario WHERE nombre_usuario = 'repartidor'"); rep = cur.fetchone()["id_usuario"]
+    cur.execute("SELECT id_proveedor FROM proveedor ORDER BY id_proveedor"); provs = [r["id_proveedor"] for r in cur.fetchall()]
+    cur.execute("SELECT id_producto, codigo, precio_compra, precio_venta FROM producto WHERE codigo IN ('BAL-001','ACE-5W30','FIL-ACE1')")
+    prods = {r["codigo"]: r for r in cur.fetchall()}
+    for i, (ref, lineas) in enumerate((("DEMO-F-1001", (("BAL-001", 6), ("FIL-ACE1", 10))), ("DEMO-F-1002", (("ACE-5W30", 24),)))):
+        cur.execute("INSERT INTO compra (id_proveedor, id_usuario, fecha, referencia, observaciones) VALUES (%s,%s,now() - %s * interval '3 days',%s,'Compra de ejemplo') RETURNING id_compra",
+                    (provs[i % len(provs)], jefe, i + 1, ref))
+        idc = cur.fetchone()["id_compra"]
+        for cod, n in lineas:
+            p = prods[cod]
+            cur.execute("INSERT INTO detalle_compra (id_compra, id_producto, cantidad, costo_unitario) VALUES (%s,%s,%s,%s)", (idc, p["id_producto"], n, p["precio_compra"]))
+            cur.execute("INSERT INTO movimiento_inventario (id_producto, id_usuario, tipo, cantidad, referencia) VALUES (%s,%s,'entrada',%s,%s)",
+                        (p["id_producto"], jefe, n, "COMPRA-%d" % idc))
+    cur.execute("SELECT id_cliente FROM cliente ORDER BY id_cliente LIMIT 1"); cli = cur.fetchone()["id_cliente"]
+    cur.execute("INSERT INTO cotizacion (id_cliente, id_usuario, vigencia_dias, observaciones) VALUES (%s,%s,15,'Cotización de ejemplo') RETURNING id_cotizacion", (cli, jefe))
+    idq = cur.fetchone()["id_cotizacion"]
+    for cod, n in (("BAL-001", 1), ("FIL-ACE1", 1)):
+        cur.execute("INSERT INTO detalle_cotizacion (id_cotizacion, id_producto, cantidad, precio_unitario) VALUES (%s,%s,%s,%s)", (idq, prods[cod]["id_producto"], n, prods[cod]["precio_venta"]))
+    cur.execute("SELECT id_venta FROM venta ORDER BY id_venta DESC LIMIT 1")
+    v = cur.fetchone()
+    if v:
+        cur.execute("SELECT id_vehiculo FROM vehiculo WHERE tipo_uso = 'reparto' ORDER BY id_vehiculo LIMIT 1")
+        veh = cur.fetchone()
+        cur.execute("INSERT INTO entrega (id_venta, id_repartidor, id_vehiculo, destino) VALUES (%s,%s,%s,'Av. Universidad 100, Oaxaca (ejemplo)')",
+                    (v["id_venta"], rep, veh["id_vehiculo"] if veh else None))
+    cur.execute("UPDATE cliente SET acepta_notificaciones = TRUE WHERE id_cliente IN (SELECT id_cliente FROM cliente WHERE telefono IS NOT NULL ORDER BY id_cliente LIMIT 4)")
+    conn.commit()
+    return True
+
+
+def cargar_hay_datos(cur):
+    cur.execute("SELECT count(*) AS n FROM usuario")
+    return cur.fetchone()["n"] > 0
+
+
 if __name__ == "__main__":
     c = db.conectar()
     if cargar(c):
         print("Datos demo cargados: %d usuarios, %d clientes, %d vehículos, %d refacciones." % (len(USUARIOS), len(CLIENTES), len(VEHICULOS), len(PRODUCTOS)))
+    if cargar_sprint45(c):
+        print("Datos demo de los Sprints 4 y 5 cargados (compras, cotización, entrega).")
+    else:
+        print("Los datos de ejemplo de los Sprints 4 y 5 ya estaban cargados (o no hay datos base). Todo está en orden.")
     c.close()

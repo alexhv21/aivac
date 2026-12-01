@@ -13,8 +13,16 @@ from flask import Flask, abort, flash, g, jsonify, redirect, render_template, re
 import auth
 import db
 import catalogo
+import catalogos
+import letras
+import paginacion
+import validar
 import taller
 import ventas
+import rutas_sprint45
+
+
+ESTATUS_STOCK = ("suficiente", "próximo al mínimo", "reabastecer", "sin existencia")
 
 
 def crear_app():
@@ -41,6 +49,27 @@ def crear_app():
             valor = datetime.fromisoformat(valor)
         return valor.strftime("%d/%m/%Y %H:%M")
 
+    @app.template_filter("mx")
+    def formato_dinero(valor):
+        return "${:,.2f}".format(valor or 0)
+
+    @app.template_global()
+    def url_pagina(n):
+        """URL de la misma lista en la página n, conservando la búsqueda y los filtros."""
+        args = {k: v for k, v in request.args.items() if k != "pagina"}
+        args["pagina"] = n
+        return url_for(request.endpoint, **{**request.view_args, **args})
+
+    def datos_negocio():
+        """Datos que se imprimen en el ticket; se configuran con variables de entorno (ver configuracion.ejemplo.bat)."""
+        e = os.environ.get
+        return {"nombre": e("AIVAC_NEGOCIO", "Taller de Alineación y Balanceo Castellanos"),
+                "direccion": e("AIVAC_DIRECCION", "Oaxaca, Oax."), "telefono": e("AIVAC_TELEFONO", ""),
+                "rfc": e("AIVAC_RFC", ""), "mensaje": e("AIVAC_MENSAJE_TICKET", "Vuelva pronto. Su carro en buenas manos.")}
+
+    def pagina_de(filas):
+        return paginacion.paginar(filas, request.args.get("pagina", 1))
+
     @app.context_processor
     def datos_de_plantilla():
         return {"usuario": session.get("nombre"), "rol": session.get("rol"),
@@ -49,6 +78,9 @@ def crear_app():
                 "puede_refacciones": session.get("rol") in auth.ROLES_INVENTARIO,
                 "puede_clientes": session.get("rol") in auth.ROLES_CLIENTES,
                 "puede_ordenes": session.get("rol") in auth.ROLES_ORDENES,
+                "puede_gerencia": session.get("rol") in auth.ROLES_GERENCIA,
+                "puede_admin": session.get("rol") in auth.ROLES_ADMIN,
+                "puede_entregas": session.get("rol") in auth.ROLES_ENTREGAS,
                 "etiqueta_estatus": taller.ETIQUETA_ESTATUS}
 
     # --- acceso ----------------------------------------------------------------------
@@ -57,7 +89,15 @@ def crear_app():
         error = None
         if request.method == "POST":
             cur = conexion().cursor()
-            u = auth.autenticar(cur, request.form.get("usuario", "").strip(), request.form.get("contrasena", ""))
+            usuario = request.form.get("usuario", "").strip()
+            clave = request.form.get("contrasena", "")
+            if not usuario or not clave:
+                error = "Escriba su usuario y su contraseña."
+                return render_template("login.html", error=error, usuario=usuario), 200
+            if len(usuario) > 30 or len(clave) > 128 or not validar.PAT_USUARIO.match(usuario):
+                u = None
+            else:
+                u = auth.autenticar(cur, usuario, clave)
             if u:
                 session.clear()
                 session.update(id_usuario=u["id_usuario"], nombre=u["nombre_completo"], rol=u["rol"])
@@ -76,6 +116,10 @@ def crear_app():
             return redirect(url_for("login"))
         if session["rol"] in auth.ROLES_VENTAS:
             return redirect(url_for("nueva_venta"))
+        if session["rol"] == "Gerente Principal":
+            return redirect(url_for("tablero"))
+        if session["rol"] == "Repartidor":
+            return redirect(url_for("lista_entregas"))
         if session["rol"] in auth.ROLES_ORDENES:
             return redirect(url_for("lista_ordenes"))
         if session["rol"] in auth.ROLES_INVENTARIO:
@@ -124,28 +168,37 @@ def crear_app():
         cab, partidas, total = ventas.comprobante(conexion().cursor(), id_venta)
         if cab is None:
             abort(404)
-        return render_template("comprobante.html", cab=cab, partidas=partidas, total=total)
+        return render_template("comprobante.html", cab=cab, partidas=partidas, total=total,
+                               total_letras=letras.importe_en_letras(total),
+                               articulos=sum(p["cantidad"] for p in partidas), negocio=datos_negocio())
 
     @app.route("/ventas")
     @auth.rol_requerido(*auth.ROLES_VENTAS)
     def lista_ventas():
-        return render_template("ventas.html", filas=ventas.ventas_recientes(conexion().cursor()))
+        q = request.args.get("q", "")[:60]
+        filas, pag = pagina_de(ventas.ventas_recientes(conexion().cursor(), None, q))
+        return render_template("ventas.html", filas=filas, pag=pag, q=q)
 
     # --- inventario (consulta) ---------------------------------------------------------
     @app.route("/inventario")
     @auth.rol_requerido(*auth.ROLES_INVENTARIO)
     def ver_inventario():
-        return render_template("inventario.html", filas=ventas.inventario(conexion().cursor()))
+        q = request.args.get("q", "")[:60]
+        est = request.args.get("estatus") or None
+        if est not in ESTATUS_STOCK:
+            est = None
+        filas, pag = pagina_de(ventas.inventario(conexion().cursor(), q, est))
+        return render_template("inventario.html", filas=filas, pag=pag, q=q, estatus=est, estatuses=ESTATUS_STOCK)
 
     # --- catálogo de refacciones --------------------------------------------------------------
     @app.route("/refacciones")
     @auth.rol_requerido(*auth.ROLES_INVENTARIO)
     def lista_refacciones():
-        q = request.args.get("q", "")
+        q = request.args.get("q", "")[:60]
         cat = request.args.get("categoria", "")
         cur = conexion().cursor()
-        return render_template("refacciones.html", filas=catalogo.listar(cur, q, int(cat) if cat.isdigit() else None),
-                               q=q, cat=cat, categorias=catalogo.categorias(cur))
+        filas, pag = pagina_de(catalogo.listar(cur, q, int(cat) if cat.isdigit() else None))
+        return render_template("refacciones.html", filas=filas, pag=pag, q=q, cat=cat, categorias=catalogo.categorias(cur))
 
     @app.route("/refacciones/nueva", methods=["GET", "POST"])
     @app.route("/refacciones/<int:id_producto>/editar", methods=["GET", "POST"])
@@ -165,7 +218,8 @@ def crear_app():
                 error = str(e)
         cur = conexion().cursor()
         return render_template("form_refaccion.html", d=datos, error=error, nuevo=id_producto is None,
-                               categorias=catalogo.categorias(cur), proveedores=catalogo.proveedores(cur))
+                               categorias=catalogo.categorias(cur), proveedores=catalogo.proveedores(cur),
+                               marcas=catalogos.MARCAS_REFACCIONES, vehiculos=catalogos.VEHICULOS)
 
     @app.route("/refacciones/<int:id_producto>")
     @auth.rol_requerido(*auth.ROLES_INVENTARIO)
@@ -188,8 +242,9 @@ def crear_app():
     @app.route("/clientes")
     @auth.rol_requerido(*auth.ROLES_CLIENTES)
     def lista_clientes():
-        q = request.args.get("q", "")
-        return render_template("clientes.html", filas=taller.listar_clientes(conexion().cursor(), q), q=q)
+        q = request.args.get("q", "")[:60]
+        filas, pag = pagina_de(taller.listar_clientes(conexion().cursor(), q))
+        return render_template("clientes.html", filas=filas, pag=pag, q=q)
 
     @app.route("/clientes/nuevo", methods=["GET", "POST"])
     @app.route("/clientes/<int:id_cliente>/editar", methods=["GET", "POST"])
@@ -218,8 +273,9 @@ def crear_app():
     @app.route("/vehiculos")
     @auth.rol_requerido(*auth.ROLES_CLIENTES)
     def lista_vehiculos():
-        q = request.args.get("q", "")
-        return render_template("vehiculos.html", filas=taller.listar_vehiculos(conexion().cursor(), q), q=q)
+        q = request.args.get("q", "")[:60]
+        filas, pag = pagina_de(taller.listar_vehiculos(conexion().cursor(), q))
+        return render_template("vehiculos.html", filas=filas, pag=pag, q=q)
 
     @app.route("/vehiculos/nuevo", methods=["GET", "POST"])
     @app.route("/vehiculos/<int:id_vehiculo>/editar", methods=["GET", "POST"])
@@ -239,7 +295,7 @@ def crear_app():
                 error = str(e)
         cur = conexion().cursor()
         return render_template("form_vehiculo.html", d=datos, error=error, usos=taller.TIPOS_USO,
-                               clientes=taller.listar_clientes(cur), nuevo=id_vehiculo is None)
+                               clientes=taller.listar_clientes(cur), nuevo=id_vehiculo is None, anio_max=validar.anio_valido())
 
     # --- órdenes de trabajo -----------------------------------------------------------------
     def _solo_propias():
@@ -260,8 +316,9 @@ def crear_app():
         est = request.args.get("estatus") or None
         if est not in taller.ESTATUS_ORDEN:
             est = None
-        return render_template("ordenes.html", filas=taller.listar_ordenes(conexion().cursor(), est, _solo_propias()),
-                               estatus=est, estatuses=taller.ESTATUS_ORDEN)
+        q = request.args.get("q", "")[:60]
+        filas, pag = pagina_de(taller.listar_ordenes(conexion().cursor(), est, _solo_propias(), q))
+        return render_template("ordenes.html", filas=filas, pag=pag, q=q, estatus=est, estatuses=taller.ESTATUS_ORDEN)
 
     @app.route("/ordenes/nueva", methods=["GET", "POST"])
     @auth.rol_requerido(*auth.ROLES_ORDENES)
@@ -328,6 +385,11 @@ def crear_app():
     def prohibido(_e):
         return render_template("403.html"), 403
 
+    # Recordatorios automáticos: un hilo de fondo revisa el semáforo y envía los avisos (se activa con AIVAC_AUTO_RECORDATORIOS=1).
+    if os.environ.get("AIVAC_AUTO_RECORDATORIOS", "0") == "1" and not app.testing and os.environ.get("WERKZEUG_RUN_MAIN") != "false":
+        import recordatorios
+        recordatorios.iniciar_programador(int(os.environ.get("AIVAC_INTERVALO_MIN", "60")))
+    rutas_sprint45.registrar(app, conexion, pagina_de, datos_negocio)
     return app
 
 

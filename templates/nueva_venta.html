@@ -2,17 +2,17 @@
 {% block contenido %}<h2>Nueva venta</h2>
 <div id="msg"></div>
 <div class="tarjeta"><h3>1. Cliente (opcional)</h3>
-<input type="search" id="q-cli" placeholder="Buscar por nombre, teléfono o placas…" autocomplete="off">
+<input type="search" id="q-cli" placeholder="Buscar por nombre, teléfono o placas…" autocomplete="off" maxlength="60" autofocus>
 <div id="res-cli" class="res" hidden></div><p id="cli-sel" style="margin:8px 0 0;color:#1d6a40"><b>Venta de mostrador</b> (sin cliente)</p></div>
 <div class="tarjeta"><h3>2. Refacciones y servicios</h3>
-<input type="search" id="q-cat" placeholder="Buscar por nombre o código (mínimo 2 letras)…" autocomplete="off">
+<input type="search" id="q-cat" placeholder="Buscar por nombre, código o vehículo (mínimo 2 letras)…" autocomplete="off" maxlength="60">
 <div id="res-cat" class="res" hidden></div>
 <table style="margin-top:12px"><thead><tr><th>Concepto</th><th class="num">Existencia</th><th class="num">Cantidad</th><th class="num">P. unit.</th><th class="num">Importe</th><th></th></tr></thead>
 <tbody id="partidas"><tr><td colspan="6" style="color:#5b6b86">Aún no hay partidas.</td></tr></tbody></table></div>
 <div class="tarjeta"><h3>3. Pago y total</h3><div class="fila"><div><label for="pago">Forma de pago</label>
-<select id="pago"><option value="">Seleccione…</option>{% for f in formas_pago %}<option value="{{ f }}">{{ f|capitalize }}</option>{% endfor %}</select></div>
+<select id="pago" required><option value="">Seleccione…</option>{% for f in formas_pago %}<option value="{{ f }}">{{ f|capitalize }}</option>{% endfor %}</select></div>
 <div><div style="font-size:12px;color:#5b6b86;text-align:right">Total a cobrar</div><div class="total" id="total">$0.00</div></div></div>
-<div id="bloque-efectivo" hidden><div class="fila"><div><label for="recibido">Efectivo recibido</label><input type="number" id="recibido" min="0" step="0.01" placeholder="0.00">
+<div id="bloque-efectivo" hidden><div class="fila"><div><label for="recibido">Efectivo recibido</label><input type="text" id="recibido" inputmode="decimal" maxlength="10" placeholder="0.00" autocomplete="off"><div class="err-campo" id="recibido-err"></div>
 <button type="button" class="sec" id="exacto" style="margin-top:6px">Pago exacto</button></div>
 <div><div style="font-size:12px;color:#5b6b86;text-align:right">Cambio a entregar</div><div class="total" id="cambio" style="color:#1d6a40">$0.00</div></div></div></div>
 <p style="text-align:right;margin-bottom:0"><button id="confirmar">Confirmar venta</button></p></div>
@@ -45,7 +45,7 @@ function pintar() {
   if (!estado.partidas.length) { tb.innerHTML = '<tr><td colspan="6" style="color:#5b6b86">Aún no hay partidas.</td></tr>'; $('total').textContent = '$0.00'; pintarCambio(); return; }
   tb.innerHTML = estado.partidas.map((p, i) =>
     '<tr><td>' + esc(p.nombre) + '</td><td class="num">' + (p.existencia === null ? '—' : p.existencia) + '</td>' +
-    '<td class="num"><input type="number" min="1" value="' + p.cantidad + '" style="width:70px" data-i="' + i + '" class="cant"></td>' +
+    '<td class="num"><input type="text" inputmode="numeric" maxlength="4" value="' + p.cantidad + '" style="width:70px" data-i="' + i + '" class="cant" aria-label="Cantidad"></td>' +
     '<td class="num">' + dinero(p.precio) + '</td><td class="num">' + dinero(p.precio * p.cantidad) + '</td>' +
     '<td><button class="sec quitar" data-i="' + i + '">Quitar</button></td></tr>').join('');
   $('total').textContent = dinero(totalVenta());
@@ -85,10 +85,52 @@ $('res-cli').addEventListener('click', e => {
   const c = JSON.parse(d.dataset.c); estado.cliente = c.id_cliente;
   $('cli-sel').innerHTML = '<b>' + esc(c.nombre) + '</b> (' + esc(c.tipo_cliente) + ')'; $('res-cli').hidden = true; $('q-cli').value = '';
 });
-$('partidas').addEventListener('input', e => { if (e.target.classList.contains('cant')) { estado.partidas[e.target.dataset.i].cantidad = Math.max(1, parseInt(e.target.value) || 1); pintar(); } });
+// Cantidad: solo dígitos, mínimo 1 y no más que la existencia (las refacciones); se corrige al salir del campo.
+$('partidas').addEventListener('input', e => {
+  if (!e.target.classList.contains('cant')) return;
+  const limpio = e.target.value.replace(/[^0-9]/g, '');
+  if (limpio !== e.target.value) { e.target.value = limpio; mostrarMensaje('La cantidad solo admite números.', 'err'); }
+  if (limpio === '') return;
+  const p = estado.partidas[e.target.dataset.i];
+  let n = parseInt(limpio, 10);
+  if (p.existencia !== null && n > p.existencia) { n = p.existencia; mostrarMensaje('Solo hay ' + p.existencia + ' pieza(s) de «' + p.nombre + '» en existencia.', 'err'); }
+  if (n > 9999) n = 9999;
+  p.cantidad = Math.max(1, n);
+  pintar(); const nuevo = document.querySelector('.cant[data-i="' + e.target.dataset.i + '"]'); if (nuevo) { nuevo.focus(); nuevo.setSelectionRange(nuevo.value.length, nuevo.value.length); }
+});
+$('partidas').addEventListener('focusout', e => { if (e.target.classList.contains('cant') && e.target.value === '') { estado.partidas[e.target.dataset.i].cantidad = 1; pintar(); } });
+// Efectivo recibido: solo números con máximo dos decimales.
+$('recibido').addEventListener('input', () => {
+  let v = $('recibido').value.replace(/[^0-9.]/g, ''); const p = v.split('.');
+  if (p.length > 1) v = p[0] + '.' + p.slice(1).join('').slice(0, 2);
+  if ($('recibido').value !== v) $('recibido').value = v;
+  $('recibido-err').style.display = 'none'; $('recibido').classList.remove('invalido'); pintarCambio();
+});
+// Orden de captura: no se puede elegir la forma de pago si aún no hay partidas, ni cobrar sin forma de pago.
+function problema() {
+  if (!estado.partidas.length) return {campo: 'q-cat', msg: 'Primero agregue al menos una refacción o servicio a la venta.'};
+  if (!$('pago').value) return {campo: 'pago', msg: 'Seleccione la forma de pago.'};
+  if ($('pago').value === 'efectivo') {
+    const v = $('recibido').value;
+    if (v === '') return {campo: 'recibido', msg: 'Escriba el efectivo recibido o use «Pago exacto».'};
+    if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(v)) return {campo: 'recibido', msg: 'El efectivo recibido no es un importe válido.'};
+    if (parseFloat(v) + 0.004 < totalVenta()) return {campo: 'recibido', msg: 'El efectivo recibido no cubre el total (' + dinero(totalVenta()) + ').'};
+  }
+  return null;
+}
+function avisar(pr) {
+  if (pr.campo === 'recibido') { $('recibido-err').textContent = pr.msg; $('recibido-err').style.display = 'block'; $('recibido').classList.add('invalido'); }
+  else mostrarMensaje(pr.msg, 'err');
+  $(pr.campo).focus();
+}
+$('pago').addEventListener('focus', () => { if (!estado.partidas.length) avisar(problema()); });
+$('pago').addEventListener('change', () => { if ($('pago').value) mostrarMensaje(''); });
+$('recibido').addEventListener('focus', () => { if (!estado.partidas.length || !$('pago').value) avisar(problema()); });
 $('partidas').addEventListener('click', e => { if (e.target.classList.contains('quitar')) { estado.partidas.splice(e.target.dataset.i, 1); pintar(); } });
 
 $('confirmar').addEventListener('click', async () => {
+  const pr = problema(); if (pr) { avisar(pr); return; }
+  mostrarMensaje('');
   $('confirmar').disabled = true;
   const r = await fetch('/ventas', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({id_cliente: estado.cliente, forma_pago: $('pago').value, monto_recibido: $('pago').value === 'efectivo' ? $('recibido').value : null,
