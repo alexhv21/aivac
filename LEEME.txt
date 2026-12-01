@@ -1,4 +1,4 @@
-AIVAC - Sistema Integral de Ventas y Almacen Castellanos (Sprint 3)
+AIVAC - Sistema Integral de Ventas y Almacen Castellanos (Sprints 1 a 5)
 ==================================================================
 
 REQUISITOS: Python 3.10 o mas nuevo y PostgreSQL 14 o mas nuevo (con pgAdmin).
@@ -14,15 +14,30 @@ PRIMERA VEZ
 
 USO DIARIO: solo el paso 4.
 
-SI YA TENIA UNA VERSION ANTERIOR: no necesita borrar la base. iniciar.bat ejecuta migrar.py, que agrega las columnas nuevas
-(ficha de refacciones y cambio en efectivo) y llena la ficha de las refacciones existentes.
+SI YA TENIA UNA VERSION ANTERIOR: no necesita borrar la base. iniciar.bat ejecuta migrar.py, que agrega las columnas y tablas nuevas
+(compras, cotizaciones, entregas, mediciones, corte de caja...) y llena la ficha de las refacciones existentes.
+Para ver los datos de ejemplo de los Sprints 4 y 5 en una base que ya tenia datos, ejecute otra vez cargar_datos.bat.
 
 USUARIOS DE EJEMPLO (contrasena de todos: Demo2026!)
-  gerente.admin      Gerente Administrativa: ventas, clientes, vehiculos, ordenes, inventario
+  gerente.admin      Gerente Administrativa: ventas, cotizaciones, caja, clientes, ordenes, semaforo, inventario, compras, entregas
   refacciones        Jefe de Refaccionaria:  igual que el anterior
-  gerente.principal  Gerente Principal:      clientes, vehiculos, ordenes, inventario
-  mecanico1/2/3      Mecanicos: solo ven y trabajan las ordenes que se les asignaron
-  repartidor         Repartidor: sin modulos por ahora
+  gerente.principal  Gerente Principal:      tablero, caja, clientes, ordenes, semaforo, inventario, compras, entregas y usuarios/roles
+  mecanico1/2/3      Mecanicos: ordenes asignadas, semaforo de desgaste y mediciones
+  repartidor         Repartidor: solo sus entregas (confirmar entrega y kilometraje)
+
+DATOS DEL NEGOCIO EN EL TICKET: edite las lineas AIVAC_NEGOCIO, AIVAC_DIRECCION, AIVAC_TELEFONO, AIVAC_RFC y
+AIVAC_MENSAJE_TICKET de configuracion.bat. El ticket es un comprobante interno sin valor fiscal.
+
+RECORDATORIOS AUTOMATICOS (correo minimo)
+  En Recordatorios usted elige a que clientes enviar (casillas o boton Enviar de cada fila). Si pone AIVAC_AUTO_RECORDATORIOS=1
+  en configuracion.bat, ademas el sistema envia solo cada 60 minutos a todos los que cumplan (use 0 mientras tenga datos de ejemplo).
+  1. Correo con Gmail: active la verificacion en 2 pasos de su cuenta y cree una "contrasena de aplicacion"
+     (Cuenta de Google > Seguridad > Contrasenas de aplicaciones).
+  2. En configuracion.bat llene: AIVAC_SMTP_HOST=smtp.gmail.com, AIVAC_SMTP_USUARIO=su_correo@gmail.com,
+     AIVAC_SMTP_CLAVE=la contrasena de aplicacion (sin espacios). Cierre y vuelva a abrir iniciar.bat.
+  3. Para probar: preparar_pruebas.bat (escriba las placas del vehiculo), luego en el sistema
+     Recordatorios > marque a su cliente > "Enviar a los seleccionados". Debe llegar el correo.
+  (WhatsApp y SMS no estan incluidos: solo correo.)
 
 IMPORTAR EL CATALOGO REAL DEL TALLER (cuando lo tengan)
   Prepare un archivo CSV (o Excel .xlsx) con las columnas de plantilla_catalogo.csv:
@@ -39,5 +54,5 @@ IMPORTAR EL CATALOGO REAL DEL TALLER (cuando lo tengan)
 
 PRUEBAS AUTOMATICAS (usar una base aparte, por ejemplo aivac_test con el esquema y los datos de ejemplo)
      set "AIVAC_DSN=dbname=aivac_test user=postgres password=SU_CLAVE host=localhost port=5432"
-     py -m unittest tests.test_ventas tests.test_app tests.test_taller tests.test_app_taller tests.test_cambio_catalogo
+     py -m unittest discover -s tests -p "test_*.py"
   OJO: las pruebas borran ventas, ordenes y movimientos de la base que usen; no las apunte a su base de trabajo.

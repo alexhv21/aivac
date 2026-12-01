@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Cotización Q-{{ '%05d' % cab.id_cotizacion }}{% endblock %}
+{% block contenido %}<div class="comp">
+<div class="ticket"><div class="t-cab"><div class="t-logo">AIVAC</div><div class="t-negocio">{{ negocio.nombre }}</div>{% if negocio.direccion %}<div>{{ negocio.direccion }}</div>{% endif %}{% if negocio.telefono %}<div>Tel. {{ negocio.telefono }}</div>{% endif %}</div>
+<div class="t-linea"></div><div class="t-dato"><span>COTIZACIÓN</span><b>No. Q-{{ '%05d' % cab.id_cotizacion }}</b></div>
+<div class="t-dato"><span>Fecha</span><span>{{ cab.fecha.strftime('%d/%m/%Y') }}</span></div><div class="t-dato"><span>Vigente hasta</span><span>{{ cab.vence.strftime('%d/%m/%Y') }}</span></div>
+<div class="t-dato"><span>Cliente</span><span>{{ cab.cliente }}</span></div><div class="t-dato"><span>Atendió</span><span>{{ cab.atendio }}</span></div><div class="t-linea"></div>
+<table class="t-tab"><tr><th>Cant</th><th>Descripción</th><th class="num">Importe</th></tr>{% for p in filas %}<tr><td>{{ p.cantidad }}</td><td>{{ p.concepto }}<br><small>{{ p.cantidad }} x {{ p.precio_unitario|mx }}</small></td><td class="num">{{ p.subtotal|mx }}</td></tr>{% endfor %}</table>
+<div class="t-linea"></div><div class="t-dato t-total"><span>TOTAL</span><b>{{ total|mx }}</b></div><div class="t-letras">SON: {{ total_letras }}</div>
+{% if cab.observaciones %}<div class="t-linea"></div><div class="t-pie" style="text-align:left">{{ cab.observaciones }}</div>{% endif %}
+<div class="t-linea"></div><div class="t-pie">Precios sujetos a cambio y a existencia al momento de la compra. Cotización sin valor fiscal.</div></div>
+<div class="noimp"><p style="text-align:center">Estatus: <span class="pill {{ 'rojo' if cab.vencida and cab.estatus=='vigente' else {'vigente':'amarillo','convertida':'verde','cancelada':'rojo'}[cab.estatus] }}">{{ 'Vencida' if cab.vencida and cab.estatus=='vigente' else cab.estatus|capitalize }}</span>
+{% if cab.id_venta %} · <a href="{{ url_for('ver_comprobante', id_venta=cab.id_venta) }}">Ver ticket de venta</a>{% endif %}</p>
+<p style="text-align:center"><button onclick="window.print()">Imprimir</button> <a href="{{ url_for('lista_cotizaciones') }}"><button class="sec">Volver</button></a></p>
+{% if cab.estatus == 'vigente' and not cab.vencida %}<div class="tarjeta"><h3>Cobrar esta cotización</h3><p class="ayuda">Se cobra a los precios vigentes y se descuenta la existencia.</p>
+<form method="post" action="{{ url_for('convertir_cotizacion', id_cotizacion=cab.id_cotizacion) }}" class="validar" novalidate>
+<label for="forma_pago" class="oblig">Forma de pago</label><select id="forma_pago" name="forma_pago" style="width:100%" required data-et="La forma de pago"><option value="">Seleccione…</option>{% for f in formas_pago %}<option value="{{ f }}">{{ f|capitalize }}</option>{% endfor %}</select>
+<div id="bloque-ef" hidden><label for="monto_recibido">Efectivo recibido</label><input type="text" id="monto_recibido" name="monto_recibido" maxlength="11" data-v="importe" data-min="{{ total }}" data-et="El efectivo recibido" placeholder="0.00"></div>
+<p><button type="submit">Convertir en venta</button></p></form>
+<form method="post" action="{{ url_for('cancelar_cotizacion', id_cotizacion=cab.id_cotizacion) }}"><button type="submit" class="sec">Cancelar cotización</button></form></div>
+<script>document.getElementById('forma_pago').addEventListener('change',function(){var e=this.value==='efectivo',b=document.getElementById('bloque-ef'),i=document.getElementById('monto_recibido');b.hidden=!e;i.setAttribute('data-oblig',e?'1':'0');if(!e){i.value='';}});</script>{% endif %}</div></div>{% endblock %}

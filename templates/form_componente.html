@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Componente{% endblock %}
+{% block contenido %}<h2>{{ 'Nuevo componente' if nuevo else 'Editar componente' }}</h2>
+<div class="tarjeta" style="max-width:560px">{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
+<form method="post" class="validar" novalidate><label for="nombre" class="oblig">Nombre</label><input type="text" id="nombre" name="nombre" value="{{ d.nombre or '' }}" required autofocus minlength="3" maxlength="50" data-v="texto" data-et="El nombre">
+<div class="fila"><div><label for="intervalo_km" class="oblig">Intervalo en kilómetros</label><input type="text" id="intervalo_km" name="intervalo_km" value="{{ d.intervalo_km or '' }}" required maxlength="7" data-v="entero" data-min="100" data-max="1000000" data-et="El intervalo en kilómetros"></div>
+<div><label for="intervalo_dias" class="oblig">Intervalo en días</label><input type="text" id="intervalo_dias" name="intervalo_dias" value="{{ d.intervalo_dias or '' }}" required maxlength="4" data-v="entero" data-min="7" data-max="5000" data-et="El intervalo en días"></div></div>
+<div class="fila"><div><label for="umbral_amarillo" class="oblig">Amarillo desde (% del intervalo)</label><input type="text" id="umbral_amarillo" name="umbral_amarillo" value="{{ d.umbral_amarillo }}" required maxlength="2" data-v="entero" data-min="1" data-max="99" data-et="El umbral amarillo"></div>
+<div><label for="umbral_rojo" class="oblig">Rojo desde (% del intervalo)</label><input type="text" id="umbral_rojo" name="umbral_rojo" value="{{ d.umbral_rojo }}" required maxlength="3" data-v="entero" data-min="2" data-max="100" data-et="El umbral rojo"></div></div>
+<p class="ayuda">El amarillo debe ser menor que el rojo.</p><p><button type="submit">Guardar</button> <a href="{{ url_for('lista_componentes') }}">Cancelar</a></p></form></div>{% endblock %}

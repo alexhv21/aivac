@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Compra C-{{ '%05d' % cab.id_compra }}{% endblock %}
+{% block contenido %}<h2>Compra C-{{ '%05d' % cab.id_compra }}</h2>
+<div class="tarjeta"><b>Proveedor:</b> {{ cab.proveedor }} · <b>Fecha:</b> {{ cab.fecha|fh }} · <b>Registró:</b> {{ cab.usuario }} · <b>Referencia:</b> {{ cab.referencia or '—' }}
+{% if cab.observaciones %}<br><b>Observaciones:</b> {{ cab.observaciones }}{% endif %}</div>
+<div class="tarjeta"><table><tr><th>Código</th><th>Refacción</th><th class="num">Cantidad</th><th class="num">Costo unit.</th><th class="num">Importe</th></tr>
+{% for f in filas %}<tr><td>{{ f.codigo }}</td><td>{{ f.nombre }}</td><td class="num">{{ f.cantidad }}</td><td class="num">{{ f.costo_unitario|mx }}</td><td class="num">{{ f.subtotal|mx }}</td></tr>{% endfor %}</table>
+<div class="total">{{ total|mx }}</div><p style="color:#5b6b86">Cada partida ya entró al inventario (bitácora: COMPRA-{{ cab.id_compra }}).</p></div>
+<p><a href="{{ url_for('lista_compras') }}">← Volver a compras</a></p>{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Proveedores{% endblock %}
+{% block contenido %}<h2>Proveedores</h2>
+<div class="tarjeta"><form method="get" class="fila buscador"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por nombre o teléfono" aria-label="Buscar proveedores"></div>
+<div style="flex:0 0 auto"><button type="submit">Buscar</button>{% if q %} <a href="{{ url_for('lista_proveedores') }}">Limpiar</a>{% endif %} <a href="{{ url_for('form_proveedor') }}"><button type="button" class="sec">+ Nuevo proveedor</button></a></div></form></div>
+<div class="tarjeta"><table><tr><th>Nombre</th><th>Teléfono</th><th class="num">Refacciones</th><th class="num">Compras</th><th></th></tr>
+{% for f in filas %}<tr><td>{{ f.nombre }}</td><td>{{ f.telefono or '—' }}</td><td class="num">{{ f.productos }}</td><td class="num">{{ f.compras }}</td><td><a href="{{ url_for('form_proveedor', id_proveedor=f.id_proveedor) }}">Editar</a></td></tr>
+{% else %}<tr><td colspan="5">No se encontraron proveedores.</td></tr>{% endfor %}</table></div>{% include "_paginacion.html" %}{% endblock %}

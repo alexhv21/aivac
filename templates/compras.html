@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Compras{% endblock %}
+{% block contenido %}<h2>Compras a proveedores</h2>
+<div class="tarjeta"><form method="get" class="fila buscador"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por folio, proveedor o referencia" aria-label="Buscar compras"></div>
+<div style="flex:0 0 auto"><button type="submit">Buscar</button>{% if q %} <a href="{{ url_for('lista_compras') }}">Limpiar</a>{% endif %} <a href="{{ url_for('nueva_compra') }}"><button type="button">+ Registrar compra</button></a></div></form></div>
+<div class="tarjeta"><table><tr><th>Folio</th><th>Fecha</th><th>Proveedor</th><th>Referencia</th><th>Registró</th><th class="num">Total</th><th></th></tr>
+{% for f in filas %}<tr><td>{{ f.folio|upper }}</td><td>{{ f.fecha|fh }}</td><td>{{ f.proveedor }}</td><td>{{ f.referencia or '—' }}</td><td>{{ f.usuario }}</td><td class="num">{{ f.total|mx }}</td><td><a href="{{ url_for('ver_compra', id_compra=f.id_compra) }}">Ver</a></td></tr>
+{% else %}<tr><td colspan="7">Aún no hay compras registradas.</td></tr>{% endfor %}</table></div>{% include "_paginacion.html" %}{% endblock %}

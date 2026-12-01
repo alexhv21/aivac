@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Recordatorios{% endblock %}
+{% block contenido %}<h2>Recordatorios preventivos</h2>
+{% if not conf.correo %}<div class="aviso err">El correo no está configurado: llene los datos SMTP en configuracion.bat para poder enviar.</div>{% endif %}
+<div class="tarjeta">Pendientes de aviso ahora: <b>{{ total }}</b></div>
+<div class="tarjeta"><h3>Componentes por avisar (amarillo o rojo, cliente acepta notificaciones)</h3>
+<form method="get" class="fila buscador" style="margin-bottom:10px"><div><input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Buscar por placas, cliente o componente"></div><div style="flex:0 0 auto"><button type="submit">Buscar</button></div></form>
+<form method="post" action="{{ url_for('enviar_elegidos') }}"><table><tr><th><input type="checkbox" id="todos" aria-label="Marcar todos" onclick="document.querySelectorAll('.sel').forEach(function(c){c.checked=this.checked}.bind(this))"></th><th>Estado</th><th>Cliente</th><th>Contacto</th><th>Vehículo</th><th>Componente</th><th class="num">Desgaste</th><th></th></tr>
+{% for f in candidatos %}<tr><td><input type="checkbox" class="sel" name="id_seguimiento" value="{{ f.id_seguimiento }}" aria-label="Elegir {{ f.cliente }}"></td><td><span class="pill {{ f.estado }}">{{ f.estado|capitalize }}</span></td><td>{{ f.cliente }}</td><td><small>{{ f.correo or 'sin correo' }}<br>{{ f.telefono or 'sin teléfono' }}</small></td><td>{{ f.placas }} <small>{{ f.marca or '' }} {{ f.modelo or '' }}</small></td><td>{{ f.componente }}</td><td class="num">{{ '%.0f' % f.desgaste_pct }}%</td>
+<td><button type="submit" class="sec" formaction="{{ url_for('enviar_elegidos', uno=f.id_seguimiento) }}">Enviar</button></td></tr>
+{% else %}<tr><td colspan="8">No hay componentes pendientes de aviso.</td></tr>{% endfor %}</table>
+{% if candidatos %}<p style="margin-bottom:0"><button type="submit">Enviar a los seleccionados</button></p>{% endif %}</form></div>
+{% include "_paginacion.html" %}
+<div class="tarjeta"><h3>Historial de recordatorios</h3><table><tr><th>Estatus</th><th>Cliente</th><th>Medio</th><th>Mensaje</th><th>Fecha</th></tr>
+{% for r in hist %}<tr><td><span class="pill {{ {'pendiente':'amarillo','enviado':'verde','fallido':'rojo'}[r.estatus] }}">{{ r.estatus|capitalize }}</span></td><td>{{ r.cliente }}<br><small>{{ r.placas }} · {{ r.componente }}</small></td><td>{{ r.medio }}<br><small>{{ 'IA' if r.redactado_con == 'ia' else 'plantilla' }}</small></td><td style="max-width:360px">{{ r.mensaje }}</td>
+<td>{{ r.fecha_envio|fh if r.fecha_envio else r.creado|fh }}{% if r.detalle_envio %}<br><small style="color:#8E2217">{{ r.detalle_envio }}</small>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5">Aún no se han generado recordatorios.</td></tr>{% endfor %}</table></div>{% endblock %}

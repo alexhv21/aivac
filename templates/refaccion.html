@@ -10,9 +10,9 @@
 <tr><td><b>Utilidad por pieza</b></td><td>${{ '{:,.2f}'.format(p.utilidad) }}{% if p.margen_pct is not none %} ({{ p.margen_pct }} %){% endif %}</td><td><b>Existencia / mínimo</b></td><td><b>{{ p.stock_actual }}</b> / {{ p.stock_minimo }}</td></tr></table><br>
 <a href="{{ url_for('form_refaccion', id_producto=p.id_producto) }}"><button type="button" class="sec">Editar ficha</button></a>
 <a href="{{ url_for('lista_refacciones') }}">← Volver al catálogo</a></div>
-<div class="tarjeta"><h3>Registrar entrada de mercancía</h3><form method="post" action="{{ url_for('entrada_refaccion', id_producto=p.id_producto) }}" class="fila">
-<div><label for="cantidad" style="margin-top:0">Piezas que entran</label><input type="number" id="cantidad" name="cantidad" min="1" required></div>
-<div style="flex:2"><label for="motivo" style="margin-top:0">Motivo (compra, devolución…)</label><input type="text" id="motivo" name="motivo" maxlength="38" placeholder="compra"></div>
+<div class="tarjeta"><h3>Registrar entrada de mercancía</h3><form method="post" action="{{ url_for('entrada_refaccion', id_producto=p.id_producto) }}" class="fila validar" novalidate>
+<div><label for="cantidad" style="margin-top:0" class="oblig">Piezas que entran</label><input type="text" id="cantidad" name="cantidad" required maxlength="6" data-v="entero" data-min="1" data-max="100000" data-et="Las piezas que entran"></div>
+<div style="flex:2"><label for="motivo" style="margin-top:0">Motivo (compra, devolución…)</label><input type="text" id="motivo" name="motivo" maxlength="38" placeholder="compra" data-v="texto" data-et="El motivo"></div>
 <div style="flex:0 0 auto"><button type="submit">Registrar entrada</button></div></form></div>
 <div class="tarjeta"><h3>Últimos movimientos</h3><table><tr><th>Fecha</th><th>Tipo</th><th class="num">Cantidad</th><th>Referencia</th><th>Usuario</th></tr>
 {% for m in movs %}<tr><td>{{ m.fecha|fh }}</td><td>{{ m.tipo }}</td><td class="num">{{ m.cantidad }}</td><td>{{ m.referencia or '—' }}</td><td>{{ m.usuario }}</td></tr>

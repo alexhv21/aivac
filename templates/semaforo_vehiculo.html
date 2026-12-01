@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Semáforo {{ v.placas }}{% endblock %}
+{% block contenido %}<h2>Semáforo · {{ v.placas }} <small style="font-weight:normal;color:#5b6b86">{{ v.marca or '' }} {{ v.modelo or '' }} {{ v.anio or '' }} · {{ v.cliente }} · {{ '{:,}'.format(v.kilometraje_actual) }} km</small></h2>
+{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
+<div class="tarjeta"><table><tr><th>Estado</th><th>Componente</th><th class="num">Desgaste</th><th>Último servicio</th><th class="num">Km recorridos</th><th class="num">Días</th></tr>
+{% for f in filas %}<tr><td><span class="pill {{ f.estado }}">{{ f.estado|capitalize }}</span></td><td>{{ f.componente }}</td>
+<td class="num"><div class="medidor"><div class="{{ f.estado }}" style="width:{{ [f.desgaste_pct|float, 100]|min }}%"></div></div>{{ '%.0f' % f.desgaste_pct }}%</td>
+<td>{{ f.fecha_ultimo_servicio.strftime('%d/%m/%Y') }} · {{ '{:,}'.format(f.km_ultimo_servicio) }} km</td><td class="num">{{ '{:,}'.format(f.km_recorridos) }} / {{ '{:,}'.format(f.intervalo_km) }}</td><td class="num">{{ f.dias_transcurridos }} / {{ f.intervalo_dias }}</td></tr>
+{% else %}<tr><td colspan="6">Este vehículo aún no tiene componentes en seguimiento. Registre abajo el último servicio de cada uno.</td></tr>{% endfor %}</table></div>
+<div class="dos"><div class="tarjeta"><h3>Registrar último servicio</h3><form method="post" class="validar" novalidate><input type="hidden" name="accion" value="servicio">
+<label for="s_comp" class="oblig">Componente</label><select id="s_comp" name="id_componente" style="width:100%" required data-et="El componente"><option value="">Seleccione…</option>{% for c in componentes %}<option value="{{ c.id_componente }}">{{ c.nombre }}</option>{% endfor %}</select>
+<label for="s_km" class="oblig">Kilometraje al hacer el servicio</label><input type="text" id="s_km" name="km" required maxlength="7" data-v="entero" data-min="0" data-max="2000000" data-et="El kilometraje" value="{{ v.kilometraje_actual }}">
+<label for="s_fecha" class="oblig">Fecha del servicio</label><input type="date" id="s_fecha" name="fecha" required max="{{ hoy }}" value="{{ hoy }}" data-v="libre" data-et="La fecha" style="width:100%">
+<p><button type="submit">Guardar servicio</button></p></form></div>
+<div class="tarjeta"><h3>Registrar medición del mecánico</h3><form method="post" class="validar" novalidate><input type="hidden" name="accion" value="medicion">
+<label for="m_comp" class="oblig">Componente</label><select id="m_comp" name="id_componente" style="width:100%" required data-et="El componente"><option value="">Seleccione…</option>{% for c in componentes %}<option value="{{ c.id_componente }}">{{ c.nombre }}</option>{% endfor %}</select>
+<div class="fila"><div><label for="m_valor" class="oblig">Valor medido</label><input type="text" id="m_valor" name="valor" required maxlength="8" data-v="importe" data-min="0" data-max="99999.99" data-et="El valor medido"></div>
+<div><label for="m_unidad" class="oblig">Unidad</label><select id="m_unidad" name="unidad" style="width:100%" required data-et="La unidad">{% for u in unidades %}<option>{{ u }}</option>{% endfor %}</select></div></div>
+<label for="m_nota">Nota</label><input type="text" id="m_nota" name="nota" maxlength="200" data-v="libre" data-et="La nota" placeholder="Ej. balata delantera izquierda">
+<p><button type="submit">Guardar medición</button></p></form></div></div>
+<div class="tarjeta"><h3>Mediciones recientes</h3><table><tr><th>Fecha</th><th>Componente</th><th class="num">Valor</th><th>Nota</th><th>Mecánico</th></tr>
+{% for m in mediciones %}<tr><td>{{ m.fecha|fh }}</td><td>{{ m.componente }}</td><td class="num">{{ m.valor }} {{ m.unidad }}</td><td>{{ m.nota or '' }}</td><td>{{ m.mecanico }}</td></tr>
+{% else %}<tr><td colspan="5">Sin mediciones registradas.</td></tr>{% endfor %}</table></div>{% endblock %}

@@ -1,10 +1,18 @@
 {% extends "base.html" %}{% block titulo %}AIVAC · Cliente{% endblock %}
 {% block contenido %}<h2>{{ 'Nuevo cliente' if nuevo else 'Editar cliente' }}</h2>
 <div class="tarjeta" style="max-width:560px">{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
-<form method="post"><label for="nombre">Nombre</label><input type="text" id="nombre" name="nombre" value="{{ d.nombre or '' }}" required maxlength="100">
-<label for="tipo_cliente">Tipo de cliente</label><select id="tipo_cliente" name="tipo_cliente" style="width:100%">
+<form method="post" class="validar" novalidate><label for="nombre" class="oblig">Nombre</label><input type="text" id="nombre" name="nombre" value="{{ d.nombre or '' }}" required autofocus minlength="3" maxlength="100" data-v="nombre" data-et="El nombre">
+<label for="tipo_cliente" class="oblig">Tipo de cliente</label><select id="tipo_cliente" name="tipo_cliente" style="width:100%" required data-et="El tipo de cliente">
 {% for t in tipos %}<option value="{{ t }}" {{ 'selected' if d.tipo_cliente==t }}>{{ t }}</option>{% endfor %}</select>
-<label for="telefono">Teléfono (10 dígitos)</label><input type="text" id="telefono" name="telefono" value="{{ d.telefono or '' }}">
-<label for="correo">Correo</label><input type="text" id="correo" name="correo" value="{{ d.correo or '' }}">
-<label><input type="checkbox" name="acepta_notificaciones" {{ 'checked' if d.acepta_notificaciones is none or d.acepta_notificaciones else '' }}> Acepta recordatorios por mensaje</label>
-<p><button type="submit">Guardar</button> <a href="{{ url_for('lista_clientes') }}">Cancelar</a></p></form></div>{% endblock %}
+<label for="telefono">Teléfono (10 dígitos)</label><input type="text" id="telefono" name="telefono" value="{{ d.telefono or '' }}" maxlength="10" data-v="telefono" data-et="El teléfono" placeholder="9511234567"><div class="ayuda">Solo números, sin espacios ni guiones. Obligatorio si acepta recordatorios.</div>
+<label for="correo" class="oblig">Correo</label><input type="text" id="correo" name="correo" required value="{{ d.correo or '' }}" maxlength="100" data-v="correo" data-et="El correo" placeholder="nombre@dominio.com">
+<label><input type="checkbox" id="acepta" name="acepta_notificaciones" {{ 'checked' if d.acepta_notificaciones is none or d.acepta_notificaciones else '' }}> Acepta recordatorios por correo</label>
+<p><button type="submit">Guardar</button> <a href="{{ url_for('lista_clientes') }}">Cancelar</a></p></form></div>
+<script>
+// El teléfono es obligatorio solo si el cliente acepta recordatorios por mensaje.
+(function () {
+  var chk = document.getElementById('acepta'), tel = document.getElementById('telefono');
+  function ajustar() { tel.setAttribute('data-oblig', chk.checked ? '1' : '0'); if (tel.classList.contains('invalido') || chk.checked === false) AIVAC.mostrar(tel, AIVAC.error(tel)); }
+  chk.addEventListener('change', ajustar); tel.setAttribute('data-oblig', chk.checked ? '1' : '0');
+})();
+</script>{% endblock %}

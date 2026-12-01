@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Componentes{% endblock %}
+{% block contenido %}<h2>Catálogo de componentes</h2>
+<p><a href="{{ url_for('form_componente') }}"><button type="button">+ Nuevo componente</button></a> <a href="{{ url_for('ver_semaforo') }}">← Volver al semáforo</a></p>
+<div class="tarjeta"><table><tr><th>Componente</th><th class="num">Intervalo (km)</th><th class="num">Intervalo (días)</th><th class="num">Amarillo desde</th><th class="num">Rojo desde</th><th></th></tr>
+{% for f in filas %}<tr><td>{{ f.nombre }}</td><td class="num">{{ '{:,}'.format(f.intervalo_km) }}</td><td class="num">{{ '{:,}'.format(f.intervalo_dias) }}</td><td class="num">{{ f.umbral_amarillo }}%</td><td class="num">{{ f.umbral_rojo }}%</td><td><a href="{{ url_for('form_componente', id_componente=f.id_componente) }}">Editar</a></td></tr>{% endfor %}</table>
+<p class="ayuda">Los intervalos de partida son valores de referencia por validar con los mecánicos del taller; se pueden ajustar aquí.</p></div>{% endblock %}

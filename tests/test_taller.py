@@ -18,7 +18,7 @@ class PruebasTaller(unittest.TestCase):
         self.mec = self.cur.fetchone()["id_usuario"]
         self.cur.execute("SELECT id_usuario FROM usuario WHERE nombre_usuario = 'gerente.admin'")
         self.ger = self.cur.fetchone()["id_usuario"]
-        self.cli = taller.guardar_cliente(self.conn, {"nombre": "TEST Cliente", "tipo_cliente": "particular", "telefono": "9510000000"})
+        self.cli = taller.guardar_cliente(self.conn, {"nombre": "TEST Cliente", "tipo_cliente": "particular", "correo": "test@ejemplo.com", "telefono": "9510000000"})
         self.veh = taller.guardar_vehiculo(self.conn, {"id_cliente": self.cli, "placas": "tst-001", "marca": "Nissan", "modelo": "Versa",
                                                          "anio": 2018, "kilometraje_actual": 50000})
 
@@ -42,11 +42,11 @@ class PruebasTaller(unittest.TestCase):
 
     def test_02_cliente_sin_nombre_se_rechaza(self):
         with self.assertRaises(taller.TallerError):
-            taller.guardar_cliente(self.conn, {"nombre": "  ", "tipo_cliente": "particular"})
+            taller.guardar_cliente(self.conn, {"nombre": "  ", "tipo_cliente": "particular", "correo": "test@ejemplo.com"})
 
     def test_03_telefono_invalido_se_rechaza(self):
         with self.assertRaises(taller.TallerError) as e:
-            taller.guardar_cliente(self.conn, {"nombre": "TEST X", "tipo_cliente": "particular", "telefono": "123"})
+            taller.guardar_cliente(self.conn, {"nombre": "TEST X", "tipo_cliente": "particular", "correo": "test@ejemplo.com", "telefono": "123"})
         self.assertIn("10 dígitos", str(e.exception))
 
     def test_04_correo_invalido_se_rechaza(self):
@@ -62,12 +62,12 @@ class PruebasTaller(unittest.TestCase):
 
     def test_07_placas_duplicadas_se_rechazan(self):
         with self.assertRaises(taller.TallerError) as e:
-            taller.guardar_vehiculo(self.conn, {"id_cliente": self.cli, "placas": "TST-001"})
+            taller.guardar_vehiculo(self.conn, {"id_cliente": self.cli, "placas": "TST-001", "marca": "Nissan", "modelo": "Versa", "anio": 2018})
         self.assertIn("Ya existe", str(e.exception))
 
     def test_08_anio_fuera_de_rango_se_rechaza(self):
         with self.assertRaises(taller.TallerError):
-            taller.guardar_vehiculo(self.conn, {"id_cliente": self.cli, "placas": "TST-002", "anio": 1800})
+            taller.guardar_vehiculo(self.conn, {"id_cliente": self.cli, "placas": "TST-002", "marca": "Nissan", "modelo": "Versa", "anio": 1800})
 
     # ---- órdenes
     def test_09_crear_orden(self):
@@ -148,3 +148,15 @@ class PruebasTaller(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PruebasCorreoObligatorio(unittest.TestCase):
+    def test_cliente_sin_correo_se_rechaza(self):
+        import db
+        c = db.conectar()
+        try:
+            with self.assertRaises(taller.TallerError) as cm:
+                taller.guardar_cliente(c, {"nombre": "TEST Sin Correo", "tipo_cliente": "particular", "telefono": "9510000001"})
+            self.assertIn("correo", str(cm.exception).lower())
+        finally:
+            c.close()

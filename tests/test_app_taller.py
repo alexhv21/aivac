@@ -32,13 +32,13 @@ class PruebasAppTaller(unittest.TestCase):
 
     def test_01_gerente_crea_cliente_y_aparece_en_la_lista(self):
         self.entrar("gerente.admin")
-        r = self.cli.post("/clientes/nuevo", data={"nombre": "TEST Web", "tipo_cliente": "particular", "telefono": "9511112222"})
+        r = self.cli.post("/clientes/nuevo", data={"nombre": "TEST Web", "tipo_cliente": "particular", "correo": "test@ejemplo.com", "telefono": "9511112222"})
         self.assertEqual(r.status_code, 302)
         self.assertIn("TEST Web", self.cli.get("/clientes?q=TEST+Web").get_data(as_text=True))
 
     def test_02_cliente_invalido_muestra_el_error_y_no_guarda(self):
         self.entrar("gerente.admin")
-        r = self.cli.post("/clientes/nuevo", data={"nombre": "TEST Mal", "tipo_cliente": "particular", "telefono": "12"})
+        r = self.cli.post("/clientes/nuevo", data={"nombre": "TEST Mal", "tipo_cliente": "particular", "correo": "test@ejemplo.com", "telefono": "12"})
         self.assertEqual(r.status_code, 200)
         self.assertIn("10 dígitos", r.get_data(as_text=True))
         self.assertIn("No se encontraron clientes", self.cli.get("/clientes?q=TEST+Mal").get_data(as_text=True))

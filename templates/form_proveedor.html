@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Proveedor{% endblock %}
+{% block contenido %}<h2>{{ 'Nuevo proveedor' if nuevo else 'Editar proveedor' }}</h2>
+<div class="tarjeta" style="max-width:520px">{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
+<form method="post" class="validar" novalidate><label for="nombre" class="oblig">Nombre</label><input type="text" id="nombre" name="nombre" value="{{ d.nombre or '' }}" required autofocus minlength="3" maxlength="100" data-v="texto" data-et="El nombre del proveedor">
+<label for="telefono">Teléfono (10 dígitos)</label><input type="text" id="telefono" name="telefono" value="{{ d.telefono or '' }}" maxlength="10" data-v="telefono" data-et="El teléfono">
+<p><button type="submit">Guardar</button> <a href="{{ url_for('lista_proveedores') }}">Cancelar</a></p></form></div>{% endblock %}

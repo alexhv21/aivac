@@ -2,10 +2,13 @@
 import os
 import sys
 
+os.environ.setdefault("AIVAC_AUTO_RECORDATORIOS", "0")   # las pruebas no arrancan el hilo automático
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import db  # noqa: E402
 
 _STOCK_INICIAL = {}
+_KM_INICIAL = {}
 
 
 def conn():
@@ -18,18 +21,26 @@ def guardar_stock_inicial():
     c = conn(); cur = c.cursor()
     cur.execute("SELECT id_producto, stock_actual FROM producto")
     _STOCK_INICIAL.update({r["id_producto"]: r["stock_actual"] for r in cur.fetchall()})
+    cur.execute("SELECT id_vehiculo, kilometraje_actual FROM vehiculo")
+    _KM_INICIAL.update({r["id_vehiculo"]: r["kilometraje_actual"] for r in cur.fetchall()})
     c.close()
 
 
 def restaurar():
     """Deja la BD como después de cargar los datos demo (borra ventas y movimientos, restaura existencias)."""
     c = conn(); cur = c.cursor()
-    cur.execute("TRUNCATE detalle_venta, venta, movimiento_inventario, solicitud_refaccion, detalle_orden_servicio, orden_trabajo RESTART IDENTITY CASCADE")
+    cur.execute("TRUNCATE detalle_venta, venta, movimiento_inventario, solicitud_refaccion, detalle_orden_servicio, orden_trabajo, compra, detalle_compra, cotizacion, detalle_cotizacion, entrega, medicion_desgaste, corte_caja, recordatorio RESTART IDENTITY CASCADE")
+    cur.execute("DELETE FROM seguimiento_componente WHERE id_componente IN (SELECT id_componente FROM componente WHERE nombre LIKE 'TEST %')")
+    cur.execute("DELETE FROM componente WHERE nombre LIKE 'TEST %'")
+    cur.execute("DELETE FROM usuario WHERE nombre_usuario LIKE 'test.%'")
     cur.execute("DELETE FROM producto WHERE codigo LIKE 'TST-%'")
+    cur.execute("DELETE FROM proveedor WHERE nombre LIKE 'TEST %' AND NOT EXISTS (SELECT 1 FROM producto p WHERE p.id_proveedor = proveedor.id_proveedor)")
     cur.execute("DELETE FROM vehiculo WHERE placas LIKE 'TST-%'")
     cur.execute("DELETE FROM cliente WHERE nombre LIKE 'TEST %' AND NOT EXISTS (SELECT 1 FROM vehiculo v WHERE v.id_cliente = cliente.id_cliente)")
     for idp, st in _STOCK_INICIAL.items():
         cur.execute("UPDATE producto SET stock_actual = %s WHERE id_producto = %s", (st, idp))
+    for idv, km in _KM_INICIAL.items():
+        cur.execute("UPDATE vehiculo SET kilometraje_actual = %s WHERE id_vehiculo = %s", (km, idv))
     cur.execute("UPDATE usuario SET activo = TRUE")
     c.commit(); c.close()
 

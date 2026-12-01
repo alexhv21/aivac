@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Usuario{% endblock %}
+{% block contenido %}<h2>{{ 'Nuevo usuario' if nuevo else 'Editar usuario' }}</h2>
+<div class="tarjeta" style="max-width:560px">{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
+<form method="post" class="validar" novalidate autocomplete="off"><label for="nombre_completo" class="oblig">Nombre completo</label><input type="text" id="nombre_completo" name="nombre_completo" value="{{ d.nombre_completo or '' }}" required autofocus minlength="3" maxlength="100" data-v="nombre" data-et="El nombre completo">
+<label for="nombre_usuario" class="oblig">Usuario de acceso</label><input type="text" id="nombre_usuario" name="nombre_usuario" value="{{ d.nombre_usuario or '' }}" required minlength="3" maxlength="30" data-v="usuario" data-et="El usuario">
+<label for="id_rol" class="oblig">Rol</label><select id="id_rol" name="id_rol" style="width:100%" required data-et="El rol"><option value="">Seleccione…</option>{% for r in roles %}<option value="{{ r.id_rol }}" {{ 'selected' if d.id_rol|string==r.id_rol|string }}>{{ r.nombre }}</option>{% endfor %}</select>
+<label for="contrasena" class="{{ 'oblig' if nuevo }}">{{ 'Contraseña' if nuevo else 'Nueva contraseña (deje vacío para no cambiarla)' }}</label><input type="password" id="contrasena" name="contrasena" {{ 'required' if nuevo }} maxlength="64" minlength="8" data-v="libre" data-et="La contraseña" autocomplete="new-password">
+<p class="ayuda">Mínimo 8 caracteres, con letras y números, sin espacios.</p>
+{% if not nuevo %}<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="activo" value="1" {{ 'checked' if d.activo }} {{ 'disabled' if es_yo }}> Usuario activo</label>{% if es_yo %}<p class="ayuda">No puede desactivarse a sí mismo.</p>{% endif %}{% endif %}
+<p><button type="submit">Guardar</button> <a href="{{ url_for('lista_usuarios') }}">Cancelar</a></p></form></div>{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block titulo %}AIVAC · Corte de caja{% endblock %}
+{% block contenido %}<h2>Corte de caja</h2>{% if error %}<div class="aviso err">{{ error }}</div>{% endif %}
+<div class="tarjeta"><form method="get" class="fila" style="max-width:420px"><div><label for="fecha">Fecha del corte</label><input type="date" id="fecha" name="fecha" value="{{ c.fecha.isoformat() }}" max="{{ hoy }}" style="width:100%"></div>
+<div style="flex:0 0 auto"><button type="submit">Ver</button></div></form></div>
+<div class="tarjeta"><h3>Ventas del {{ c.fecha.strftime('%d/%m/%Y') }} por forma de pago</h3><table><tr><th>Forma de pago</th><th class="num">Ventas</th><th class="num">Total</th></tr>
+{% for f in c.filas %}<tr><td>{{ f.forma_pago|capitalize }}</td><td class="num">{{ f.ventas }}</td><td class="num">{{ f.total|mx }}</td></tr>{% endfor %}
+<tr><th>Total del día</th><th class="num">{{ c.ventas }}</th><th class="num">{{ c.total|mx }}</th></tr></table>
+<p style="color:#5b6b86;margin-bottom:0">Efectivo que debe haber en caja por ventas: <b id="esperado">{{ c.efectivo|mx }}</b> (se recibió {{ c.recibido|mx }} y se entregó {{ c.cambio|mx }} de cambio). No incluye fondo de caja.</p></div>
+<div class="tarjeta" style="max-width:560px"><h3>Cerrar caja</h3>
+<form method="post" class="validar" novalidate><input type="hidden" name="fecha" value="{{ c.fecha.isoformat() }}">
+<label for="efectivo_contado" class="oblig">Efectivo contado en caja</label><input type="text" id="efectivo_contado" name="efectivo_contado" required maxlength="11" data-v="importe" data-min="0" data-max="9999999.99" data-et="El efectivo contado" placeholder="0.00">
+<label for="observaciones">Observaciones</label><textarea id="observaciones" name="observaciones" rows="2" maxlength="300" data-v="libre" data-et="Las observaciones"></textarea>
+<p><button type="submit">Guardar corte</button></p></form></div>
+{% if c.cortes %}<div class="tarjeta"><h3>Cortes guardados de este día</h3><table><tr><th>Hora</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferencia</th><th>Observaciones</th></tr>
+{% for k in c.cortes %}<tr><td>{{ k.creado.strftime('%H:%M') }}</td><td class="num">{{ k.efectivo_sistema|mx }}</td><td class="num">{{ k.efectivo_contado|mx }}</td>
+<td class="num"><span class="pill {{ 'verde' if k.diferencia == 0 else 'rojo' }}">{{ k.diferencia|mx }}</span></td><td>{{ k.observaciones or '' }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if historial %}<div class="tarjeta"><h3>Últimos cortes</h3><table><tr><th>Fecha</th><th>Cajero</th><th class="num">Total ventas</th><th class="num">Diferencia</th></tr>
+{% for k in historial %}<tr><td>{{ k.fecha.strftime('%d/%m/%Y') }}</td><td>{{ k.cajero }}</td><td class="num">{{ k.total_sistema|mx }}</td><td class="num">{{ k.diferencia|mx }}</td></tr>{% endfor %}</table></div>{% endif %}{% endblock %}
