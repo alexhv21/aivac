@@ -6,7 +6,7 @@
  *   obligatorio o inválido.
  * - Al guardar se revisa todo otra vez. El servidor repite las mismas reglas (validar.py).
  *
- * Uso: <form class="validar"> con inputs que tengan data-v="tipo" (nombre, texto, telefono, correo,
+ * Uso: <form class="validar"> con inputs que tengan data-v="tipo" (nombre, texto, marca, telefono, correo,
  * placas, codigo, entero, importe, libre, usuario), data-et="Etiqueta del campo" y, según el tipo,
  * required, minlength, maxlength, data-min y data-max.
  */
@@ -19,6 +19,7 @@
     correo: /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$/,
     placas: /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]+(-[A-Z0-9]+)*$/,
     codigo: /^[A-Z0-9][A-Z0-9._\-]*$/,
+    marca: new RegExp('^[' + LETRAS + '][' + LETRAS + ' .\\-]*$'),
     usuario: /^[A-Za-z0-9._\-]+$/
   };
   // caracteres que se eliminan al escribir, por tipo
@@ -26,6 +27,7 @@
     nombre: new RegExp("[^" + LETRAS + "0-9 .,'&()/\\-]", 'g'),
     texto: new RegExp("[^" + LETRAS + "0-9 .,'&()/\\-]", 'g'),
     ubicacion: new RegExp('[^' + LETRAS + '0-9 ./\\-]', 'g'),
+    marca: new RegExp('[^' + LETRAS + ' .\\-]', 'g'),
     telefono: /[^0-9]/g,
     entero: /[^0-9]/g,
     placas: /[^A-Za-z0-9\-]/g,
@@ -54,7 +56,7 @@
     }
     if (t === 'placas' || t === 'codigo') v = v.toUpperCase();
     if (t === 'correo') v = v.toLowerCase();
-    if (t === 'nombre' || t === 'texto') v = v.replace(/^\s+/, '').replace(/ {2,}/g, ' ');
+    if (t === 'nombre' || t === 'texto' || t === 'marca') v = v.replace(/^\s+/, '').replace(/ {2,}/g, ' ');
     var max = el.maxLength > 0 ? el.maxLength : 0;
     if (max && v.length > max) v = v.slice(0, max);
     if (v !== orig) { el.value = v; return true; }
@@ -71,6 +73,10 @@
       if (v.length < min) return et + ' debe tener al menos ' + min + ' caracteres.';
       if (!RE.texto.test(v)) return et + ' contiene caracteres no permitidos.';
       if (t === 'nombre' && (v.match(new RegExp('[' + LETRAS + ']', 'g')) || []).length < 2) return et + ' debe contener letras.';
+    } else if (t === 'marca') {
+      if (v.length < min) return et + ' debe tener al menos ' + min + ' caracteres.';
+      if (!RE.marca.test(v) || (v.match(new RegExp('[' + LETRAS + ']', 'g')) || []).length < 2) return et + ' solo puede llevar letras (por ejemplo Nissan o Mercedes-Benz); no use números ni símbolos.';
+      if (new RegExp('([' + LETRAS + '])\\1\\1', 'i').test(v)) return et + ' no parece válida: tiene la misma letra repetida tres veces seguidas.';
     } else if (t === 'ubicacion') {
       if (!RE.ubicacion.test(v)) return et + ' contiene caracteres no permitidos.';
     } else if (t === 'telefono') {

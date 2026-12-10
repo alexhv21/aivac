@@ -12,6 +12,7 @@ import cotizaciones
 import entregas
 import envios
 import letras
+import alerta_stock
 import recordatorios
 import semaforo
 import taller
@@ -27,7 +28,23 @@ def registrar(app, conexion, pagina_de, datos_negocio):
     @app.route("/tablero")
     @auth.rol_requerido(*auth.ROLES_INVENTARIO)
     def tablero():
+        recordatorios.disparar_automatico()
         return render_template("tablero.html", t=caja.tablero(cur()))
+
+    # ------------------------------------------------------------------ aviso emergente de existencias
+    @app.route("/alerta-stock")
+    @auth.rol_requerido(*auth.ROLES_INVENTARIO)
+    def alerta_stock_pendientes():
+        """Refacciones agotadas o en el mínimo que aún no se han mostrado en la ventana emergente."""
+        filas = alerta_stock.pendientes(cur())
+        return jsonify({"alertas": [dict(f) for f in filas], "minimo": catalogo.STOCK_MINIMO_ESTANDAR,
+                        "compras": url_for("nueva_compra")})
+
+    @app.route("/alerta-stock/enterado", methods=["POST"])
+    @auth.rol_requerido(*auth.ROLES_INVENTARIO)
+    def alerta_stock_enterado():
+        n = alerta_stock.enterado(conexion(), request.form.get("ids", "").split(","))
+        return jsonify({"ok": True, "n": n})
 
     # ------------------------------------------------------------------ corte de caja (RF-06)
     @app.route("/caja", methods=["GET", "POST"])
@@ -139,6 +156,7 @@ def registrar(app, conexion, pagina_de, datos_negocio):
                     semaforo.registrar_medicion(conexion(), session["id_usuario"], id_vehiculo, request.form.get("id_componente"),
                                                 request.form.get("valor"), request.form.get("unidad"), request.form.get("nota"))
                     flash("Medición registrada.", "ok")
+                    recordatorios.disparar_automatico()
                 else:
                     semaforo.registrar_servicio(conexion(), id_vehiculo, request.form.get("id_componente"),
                                                 request.form.get("km"), request.form.get("fecha"))
@@ -177,6 +195,7 @@ def registrar(app, conexion, pagina_de, datos_negocio):
     @auth.rol_requerido(*auth.ROLES_CLIENTES)
     def lista_recordatorios():
         q = request.args.get("q", "")
+        recordatorios.disparar_automatico()
         c = cur()
         todos = recordatorios.pendientes_de_aviso(c, q, reintento=True)
         cand, pag = pagina_de(todos)

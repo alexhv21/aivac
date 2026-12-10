@@ -1,4 +1,6 @@
 {% if pag.total %}<div class="pag"><span>Mostrando {{ pag.desde }}–{{ pag.hasta }} de {{ pag.total }}</span>
+<form method="get" class="por-pagina" aria-label="Registros por página">{% for k, v in args_de_lista() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<label for="por_pagina">Mostrar</label>
+<select id="por_pagina" name="por_pagina" onchange="this.form.submit()">{% for n in pag.opciones %}<option value="{{ n }}" {{ 'selected' if n == pag.por_pagina }}>{{ n }}</option>{% endfor %}</select><span>registros</span><noscript><button type="submit">Aplicar</button></noscript></form>
 {% if pag.paginas > 1 %}<nav aria-label="Páginas">
 {% if pag.pagina > 1 %}<a href="{{ url_pagina(pag.pagina - 1) }}">‹ Anterior</a>{% else %}<span class="dis">‹ Anterior</span>{% endif %}
 {% for n in pag.numeros %}{% if n is none %}<span class="pts">…</span>{% elif n == pag.pagina %}<span class="actual" aria-current="page">{{ n }}</span>{% else %}<a href="{{ url_pagina(n) }}">{{ n }}</a>{% endif %}{% endfor %}

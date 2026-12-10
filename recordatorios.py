@@ -4,6 +4,8 @@
 - El semáforo (verde/amarillo/rojo) siempre se calcula con reglas (semaforo.py). La IA es OPCIONAL y solo ayuda
   a redactar el texto a partir del historial; no cambia el estado ni sustituye la revisión del mecánico.
 - El sistema envía el correo por sí mismo (SMTP) y deja el resultado en el historial (enviado o fallido, con el motivo).
+- Los componentes en ROJO se avisan automáticamente (hilo de fondo cada AIVAC_INTERVALO_MIN minutos y al abrir las pantallas
+  principales); los componentes en AMARILLO los envía el personal de forma manual desde la pantalla de recordatorios.
 """
 import json
 import os
@@ -22,19 +24,21 @@ class RecordatorioError(Exception):
 MEDIOS = ("correo",)
 
 
-def pendientes_de_aviso(cur, texto="", reintento=False):
-    """Componentes en amarillo o rojo de clientes que aceptan notificaciones y aún no tienen recordatorio reciente."""
+def pendientes_de_aviso(cur, texto="", reintento=False, estados=("amarillo", "rojo")):
+    """Componentes en amarillo o rojo (o solo los estados indicados) de clientes que aceptan notificaciones y aún no tienen
+    recordatorio reciente."""
+    estados = tuple(e for e in estados if e in ("amarillo", "rojo")) or ("rojo",)
     cur.execute("""SELECT s.id_seguimiento, v.placas, v.marca, v.modelo, cl.nombre AS cliente, cl.telefono, cl.correo,
                           c.nombre AS componente, sem.desgaste_pct, sem.estado
                      FROM seguimiento_componente s
                      JOIN vehiculo v ON v.id_vehiculo = s.id_vehiculo JOIN cliente cl ON cl.id_cliente = v.id_cliente
                      JOIN componente c ON c.id_componente = s.id_componente
                      JOIN v_semaforo_desgaste sem ON sem.id_vehiculo = s.id_vehiculo AND sem.componente = c.nombre
-                    WHERE sem.estado IN ('amarillo', 'rojo') AND cl.acepta_notificaciones
+                    WHERE sem.estado IN (@ESTADOS@) AND cl.acepta_notificaciones
                       AND NOT EXISTS (SELECT 1 FROM recordatorio r WHERE r.id_seguimiento = s.id_seguimiento
                                        AND ((r.estatus IN ('pendiente', 'enviado') AND r.creado > now() - interval '30 days')
                                         OR (%s AND r.estatus = 'fallido' AND r.creado > now() - interval '1 day')))
-                    ORDER BY sem.desgaste_pct DESC""", (not reintento,))
+                    ORDER BY sem.desgaste_pct DESC""".replace("@ESTADOS@", ", ".join("'%s'" % e for e in estados)), (not reintento,))
     filas = cur.fetchall()
     if texto.strip():
         t = buscar.normalizar(texto)
@@ -210,10 +214,11 @@ def enviar_a(conn, ids_seguimiento):
 
 
 def ciclo_automatico(conn):
-    """Genera y envía los recordatorios que correspondan, sin intervención de nadie.
+    """Genera y envía los recordatorios de los componentes en ROJO, sin intervención de nadie.
 
-    Para cada componente en amarillo o rojo de un cliente que acepta notificaciones prueba los medios configurados
-    (hoy solo correo). Devuelve (generados, enviados, fallidos)."""
+    Para cada componente en rojo de un cliente que acepta notificaciones prueba los medios configurados (hoy solo correo).
+    Los amarillos no se envían aquí: los manda el personal desde la pantalla de recordatorios.
+    Devuelve (generados, enviados, fallidos)."""
     medios = [m for m in ORDEN_MEDIOS if envios.configurado(m)]
     if not medios:
         return 0, 0, 0
@@ -223,7 +228,7 @@ def ciclo_automatico(conn):
         return 0, 0, 0
     gen = ok = mal = 0
     try:
-        for c in pendientes_de_aviso(cur):
+        for c in pendientes_de_aviso(cur, estados=("rojo",)):
             g, o, m = avisar(conn, c, medios)
             gen += g; ok += o; mal += m
     finally:
@@ -232,7 +237,38 @@ def ciclo_automatico(conn):
     return gen, ok, mal
 
 
-def iniciar_programador(minutos=60):
+_ultimo = [0.0]
+
+
+def disparar_automatico(minimo_segundos=60):
+    """Revisa los componentes en rojo en un hilo aparte (nunca hace esperar a quien usa la pantalla) y a lo más una vez por minuto.
+    Se llama al abrir el tablero y los recordatorios, y al registrar órdenes y mediciones, que son los momentos en que un
+    componente puede pasar a rojo."""
+    import threading
+    import time
+
+    import db
+
+    if os.environ.get("AIVAC_AUTO_RECORDATORIOS", "1") != "1" or os.environ.get("AIVAC_PRUEBAS") == "1":
+        return False
+    if time.time() - _ultimo[0] < minimo_segundos:
+        return False
+    _ultimo[0] = time.time()
+
+    def trabajo():
+        try:
+            c = db.conectar()
+            try:
+                ciclo_automatico(c)
+            finally:
+                c.close()
+        except Exception:
+            pass
+    threading.Thread(target=trabajo, name="recordatorios-rojos", daemon=True).start()
+    return True
+
+
+def iniciar_programador(minutos=15):
     """Hilo de fondo: revisa y envía recordatorios cada cierto tiempo mientras el sistema esté encendido."""
     import threading
     import time

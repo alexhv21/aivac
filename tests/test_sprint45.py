@@ -63,7 +63,7 @@ class PruebasTicket(Base):
         r = self.cli.get("/ventas/%d/comprobante" % idv)
         t = r.get_data(as_text=True)
         self.assertEqual(r.status_code, 200)
-        for esperado in ("GRACIAS POR SU COMPRA", "SON:", "Su cambio", "V-%05d" % idv, "No es factura", "Artículos"):
+        for esperado in ("GRACIAS POR SU COMPRA", "SON:", "Su devolución", "V-%05d" % idv, "No es factura", "Artículos"):
             self.assertIn(esperado, t)
 
 
@@ -419,15 +419,15 @@ class PruebasUsuarios(Base):
     def test_crear_usuario_y_validaciones(self):
         yo = self.uid("gerente.principal")
         self.cur.execute("SELECT id_rol FROM rol WHERE nombre = 'Mecánico'"); rol = self.cur.fetchone()["id_rol"]
-        base = {"nombre_completo": "TEST Nuevo Mecánico", "nombre_usuario": "test.nuevo", "id_rol": rol, "contrasena": "Segura2026"}
+        base = {"nombre_completo": "TEST Nuevo Mecánico", "nombre_usuario": "test.nuevo", "id_rol": rol, "contrasena": "Segura2026!"}
         idu = usuarios.guardar(self.conn, yo, base)
         self.cur.execute("SELECT contrasena_hash FROM usuario WHERE id_usuario = %s", (idu,))
-        self.assertNotIn("Segura2026", self.cur.fetchone()["contrasena_hash"])
-        for cambio in ({"contrasena": "corta1"}, {"contrasena": "sololetrasss"}, {"contrasena": "con espacio 1"}, {"nombre_usuario": "a b"},
+        self.assertNotIn("Segura2026!", self.cur.fetchone()["contrasena_hash"])
+        for cambio in ({"contrasena": "corta1"}, {"contrasena": "sololetrasss"}, {"contrasena": "Segura2026"}, {"contrasena": "con espacio 1"}, {"nombre_usuario": "a b"},
                        {"nombre_usuario": "gerente.admin"}, {"id_rol": 9999}, {"nombre_completo": "x"}):
             with self.assertRaises(usuarios.UsuarioError, msg=str(cambio)):
                 usuarios.guardar(self.conn, yo, {**base, "nombre_usuario": "test.otro", **cambio})
-        self.cli.post("/login", data={"usuario": "test.nuevo", "contrasena": "Segura2026"})
+        self.cli.post("/login", data={"usuario": "test.nuevo", "contrasena": "Segura2026!"})
         self.assertEqual(self.cli.get("/ordenes").status_code, 200)
 
     def test_no_puede_desactivarse_ni_quitar_al_ultimo_gerente_principal(self):
@@ -442,9 +442,9 @@ class PruebasUsuarios(Base):
     def test_cambiar_contrasena_y_desactivar(self):
         yo = self.uid("gerente.principal")
         self.cur.execute("SELECT id_rol FROM rol WHERE nombre = 'Mecánico'"); rol = self.cur.fetchone()["id_rol"]
-        idu = usuarios.guardar(self.conn, yo, {"nombre_completo": "TEST Temporal", "nombre_usuario": "test.temp", "id_rol": rol, "contrasena": "Segura2026"})
-        usuarios.guardar(self.conn, yo, {"nombre_completo": "TEST Temporal", "nombre_usuario": "test.temp", "id_rol": rol, "contrasena": "Nueva2026x", "activo": False}, idu)
-        r = self.cli.post("/login", data={"usuario": "test.temp", "contrasena": "Nueva2026x"})
+        idu = usuarios.guardar(self.conn, yo, {"nombre_completo": "TEST Temporal", "nombre_usuario": "test.temp", "id_rol": rol, "contrasena": "Segura2026!"})
+        usuarios.guardar(self.conn, yo, {"nombre_completo": "TEST Temporal", "nombre_usuario": "test.temp", "id_rol": rol, "contrasena": "Nueva2026x!", "activo": False}, idu)
+        r = self.cli.post("/login", data={"usuario": "test.temp", "contrasena": "Nueva2026x!"})
         self.assertEqual(r.status_code, 200)           # inactivo: no entra
         self.assertEqual(self.cli.get("/ordenes").status_code, 302)    # sin sesión: lo manda a /login
 

@@ -74,7 +74,7 @@ class PruebasApp(unittest.TestCase):
         # el inventario está paginado: se busca por código para ver la fila en la primera página
         html = self.cli.get("/inventario?q=BAL-001").get_data(as_text=True)
         self.assertIn("<td>BAL-001</td>", html)
-        self.assertIn("<b>%d</b>" % (self.stock_inicial - 3), html)
+        self.assertIn("<b>%d/" % (self.stock_inicial - 3), html)
 
     def test_11_la_contrasena_no_se_guarda_en_texto_plano(self):
         c = soporte.conn(); cur = c.cursor()

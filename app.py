@@ -15,7 +15,9 @@ import db
 import catalogo
 import catalogos
 import letras
+import alerta_stock
 import paginacion
+import recordatorios
 import validar
 import taller
 import ventas
@@ -67,8 +69,13 @@ def crear_app():
                 "direccion": e("AIVAC_DIRECCION", "Oaxaca, Oax."), "telefono": e("AIVAC_TELEFONO", ""),
                 "rfc": e("AIVAC_RFC", ""), "mensaje": e("AIVAC_MENSAJE_TICKET", "Vuelva pronto. Su carro en buenas manos.")}
 
+    @app.template_global()
+    def args_de_lista():
+        """Filtros actuales de la lista (sin página ni cantidad) para conservarlos en el selector de registros por página."""
+        return [(k, v) for k, v in request.args.items(multi=True) if k not in ("pagina", "por_pagina")]
+
     def pagina_de(filas):
-        return paginacion.paginar(filas, request.args.get("pagina", 1))
+        return paginacion.paginar(filas, request.args.get("pagina", 1), paginacion.cantidad(request.args.get("por_pagina")))
 
     @app.context_processor
     def datos_de_plantilla():
@@ -76,6 +83,7 @@ def crear_app():
                 "puede_vender": session.get("rol") in auth.ROLES_VENTAS,
                 "puede_ver_inventario": session.get("rol") in auth.ROLES_INVENTARIO,
                 "puede_refacciones": session.get("rol") in auth.ROLES_INVENTARIO,
+                "minimo_estandar": catalogo.STOCK_MINIMO_ESTANDAR,
                 "puede_clientes": session.get("rol") in auth.ROLES_CLIENTES,
                 "puede_ordenes": session.get("rol") in auth.ROLES_ORDENES,
                 "puede_gerencia": session.get("rol") in auth.ROLES_GERENCIA,
@@ -155,7 +163,7 @@ def crear_app():
         datos = request.get_json(silent=True) or {}
         try:
             if datos.get("forma_pago") == "efectivo" and datos.get("monto_recibido") in (None, ""):
-                raise ventas.VentaError("Indique cuánto efectivo recibió del cliente para calcular el cambio.")
+                raise ventas.VentaError("Indique cuánto efectivo recibió del cliente para calcular la devolución.")
             id_venta = ventas.registrar_venta(conexion(), session["id_usuario"], datos.get("id_cliente") or None,
                                               datos.get("forma_pago"), datos.get("partidas"), datos.get("monto_recibido"))
         except ventas.VentaError as e:
@@ -295,7 +303,7 @@ def crear_app():
                 error = str(e)
         cur = conexion().cursor()
         return render_template("form_vehiculo.html", d=datos, error=error, usos=taller.TIPOS_USO,
-                               clientes=taller.listar_clientes(cur), nuevo=id_vehiculo is None, anio_max=validar.anio_valido())
+                               clientes=taller.listar_clientes(cur), nuevo=id_vehiculo is None, anio_max=validar.anio_valido(), marcas=validar.MARCAS)
 
     # --- órdenes de trabajo -----------------------------------------------------------------
     def _solo_propias():
@@ -331,6 +339,7 @@ def crear_app():
             try:
                 id_orden = taller.crear_orden(conexion(), datos.get("id_vehiculo"), mec, datos.get("kilometraje"), datos.get("observaciones"))
                 flash("Orden de trabajo abierta.")
+                recordatorios.disparar_automatico()      # el kilometraje nuevo puede poner un componente en rojo
                 return redirect(url_for("ver_orden", id_orden=id_orden))
             except taller.TallerError as e:
                 error = str(e)
@@ -385,10 +394,10 @@ def crear_app():
     def prohibido(_e):
         return render_template("403.html"), 403
 
-    # Recordatorios automáticos: un hilo de fondo revisa el semáforo y envía los avisos (se activa con AIVAC_AUTO_RECORDATORIOS=1).
-    if os.environ.get("AIVAC_AUTO_RECORDATORIOS", "0") == "1" and not app.testing and os.environ.get("WERKZEUG_RUN_MAIN") != "false":
-        import recordatorios
-        recordatorios.iniciar_programador(int(os.environ.get("AIVAC_INTERVALO_MIN", "60")))
+    # Recordatorios automáticos: un hilo de fondo revisa el semáforo y envía solos los avisos de los componentes en ROJO
+    # (activo por omisión; se apaga con AIVAC_AUTO_RECORDATORIOS=0). Los amarillos los envía el personal.
+    if os.environ.get("AIVAC_AUTO_RECORDATORIOS", "1") == "1" and not app.testing and os.environ.get("WERKZEUG_RUN_MAIN") != "false":
+        recordatorios.iniciar_programador(int(os.environ.get("AIVAC_INTERVALO_MIN", "15")))
     rutas_sprint45.registrar(app, conexion, pagina_de, datos_negocio)
     return app
 

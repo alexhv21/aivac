@@ -15,6 +15,10 @@ class CatalogoError(Exception):
     """Error de validación con mensaje para el usuario."""
 
 
+# Stock mínimo estándar: todas las refacciones lo tienen; si no se indica otro se usan 5 piezas.
+STOCK_MINIMO_ESTANDAR = 3      # mínimo único para TODAS las refacciones (no se captura por producto)
+
+
 def _entero(v, nombre, minimo=0, maximo=100000, obligatorio=True):
     return validar.entero(v, nombre, CatalogoError, minimo, maximo, obligatorio, defecto=0)
 
@@ -86,7 +90,7 @@ def guardar(conn, id_usuario, datos, id_producto=None):
                          ayuda=" (use letras, números, espacio, punto, / y -)")
     compra = validar.importe(datos.get("precio_compra"), "El precio de compra", E, obligatorio=False) or Decimal("0.00")
     venta = validar.importe(datos.get("precio_venta"), "El precio de venta", E, minimo=Decimal("0.01"))
-    minimo = _entero(datos.get("stock_minimo"), "El stock mínimo", obligatorio=False)
+    minimo = STOCK_MINIMO_ESTANDAR
     id_cat = _entero(datos.get("id_categoria"), "La categoría", 1)
     id_prov = _entero(datos.get("id_proveedor"), "El proveedor", 1, obligatorio=False) or None
     inicial = _entero(datos.get("stock_inicial"), "La existencia inicial", 0, obligatorio=False) if id_producto is None else 0

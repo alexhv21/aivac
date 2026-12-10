@@ -121,7 +121,7 @@ class PruebasModulos(unittest.TestCase):
     def test_05_refaccion_valida_codigo_precio_y_existencias(self):
         base = {"codigo": "TST-901", "nombre": "TEST Pieza", "id_categoria": 1, "precio_venta": "150.00", "stock_minimo": "2", "stock_inicial": "5"}
         for k in ({"codigo": "T"}, {"codigo": "TST 9!"}, {"nombre": "Ab"}, {"precio_venta": "0"}, {"precio_venta": "10.555"},
-                  {"precio_venta": "abc"}, {"stock_minimo": "-1"}, {"stock_inicial": "2.5"}, {"ubicacion": "Estante #3"},
+                  {"precio_venta": "abc"}, {"stock_inicial": "2.5"}, {"ubicacion": "Estante #3"},
                   {"descripcion": "<b>x</b>"}):
             with self.assertRaises(catalogo.CatalogoError, msg=str(k)):
                 catalogo.guardar(self.conn, 1, {**base, **k})
@@ -204,9 +204,14 @@ class PruebasBusqueda(unittest.TestCase):
 class PruebasPaginacion(unittest.TestCase):
     def test_01_calculo_de_paginas(self):
         filas, info = paginacion.paginar(list(range(100)), 1)
-        self.assertEqual((len(filas), info["paginas"], info["desde"], info["hasta"]), (15, 7, 1, 15))
-        filas, info = paginacion.paginar(list(range(100)), 7)
-        self.assertEqual((len(filas), info["desde"], info["hasta"]), (10, 91, 100))
+        self.assertEqual((len(filas), info["paginas"], info["desde"], info["hasta"]), (10, 10, 1, 10))
+        filas, info = paginacion.paginar(list(range(100)), 7, 15)
+        self.assertEqual((len(filas), info["paginas"], info["desde"], info["hasta"]), (10, 7, 91, 100))
+        for n in (10, 25, 50, 100):
+            self.assertEqual(len(paginacion.paginar(list(range(300)), 1, n)[0]), n)
+        self.assertEqual(paginacion.cantidad("33"), 10)
+        self.assertEqual(paginacion.cantidad("abc"), 10)
+        self.assertEqual(paginacion.cantidad("50"), 50)
 
     def test_02_pagina_fuera_de_rango_o_invalida(self):
         self.assertEqual(paginacion.paginar(list(range(20)), 99)[1]["pagina"], 2)
@@ -230,7 +235,7 @@ class PruebasPantallas(unittest.TestCase):
     def test_01_listas_paginadas(self):
         for ruta, total in (("/refacciones", 70), ("/inventario", 70), ("/clientes", 25), ("/vehiculos", 30)):
             h = self.html(ruta)
-            self.assertIn("Mostrando 1–15 de %d" % total, h, ruta)
+            self.assertIn("Mostrando 1–10 de %d" % total, h, ruta)
             self.assertIn("pagina=2", h, ruta)
 
     def test_02_segunda_pagina_conserva_la_busqueda(self):

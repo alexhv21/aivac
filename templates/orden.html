@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block titulo %}AIVAC · OT-{{ '%05d' % o.id_orden }}{% endblock %}
-{% block contenido %}<h2>Orden OT-{{ '%05d' % o.id_orden }} <span class="pill {{ 'suficiente' if o.estatus in ('terminada','entregada') else 'proximo' if o.estatus in ('abierta','en_proceso') else 'reabastecer' }}">{{ etiqueta_estatus[o.estatus] }}</span></h2>
+{% block contenido %}<h2>Orden OT-{{ '%05d' % o.id_orden }} <span class="pill {{ 'suficiente' if o.estatus in ('terminada','entregada') else 'abierta' if o.estatus == 'abierta' else 'proceso' if o.estatus == 'en_proceso' else 'reabastecer' }}">{{ etiqueta_estatus[o.estatus] }}</span></h2>
 <div class="tarjeta"><b>Cliente:</b> <a href="{{ url_for('ficha_cliente', id_cliente=o.id_cliente) if puede_clientes else '#' }}">{{ o.cliente }}</a> ({{ o.telefono or 'sin teléfono' }})<br>
 <b>Vehículo:</b> {{ o.placas }} · {{ o.marca or '' }} {{ o.modelo or '' }} {{ o.anio or '' }} · <b>Km de ingreso:</b> {{ '{:,}'.format(o.kilometraje_ingreso) }}<br>
 <b>Mecánico:</b> {{ o.mecanico }} · <b>Ingreso:</b> {{ o.fecha_ingreso|fh }}{% if o.fecha_entrega %} · <b>Entrega:</b> {{ o.fecha_entrega|fh }}{% endif %}<br>

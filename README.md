@@ -1,4 +1,4 @@
-# AIVAC – Sistema Integral de Ventas y Almacén Castellanos
+# AIVAC – Aplicación Integral de Ventas y Almacén Castellanos
 
 Proyecto integrador del **Equipo 1**, Gestión de Proyectos de Software (8SB), Instituto Tecnológico de Oaxaca.
 Aplicación web (Flask + PostgreSQL) para el Taller de Alineación y Balanceo Castellanos: ventas, cotizaciones, inventario, compras, clientes, vehículos, órdenes de trabajo, semáforo de desgaste, recordatorios, entregas y administración de usuarios, con acceso por rol.
@@ -35,8 +35,8 @@ py -m unittest discover -s tests -p "test_*.py"
 ## Módulos de los Sprints 4 y 5
 | Módulo | Ruta | Quién | Requisito |
 |---|---|---|---|
-| Tablero (ventas del día, órdenes abiertas, tiempo de entrega, reabasto, semáforo) | `/tablero` | Gerencias y Jefe de Refaccionaria | RF-26 |
-| Corte de caja diario por forma de pago, con efectivo contado y diferencia | `/caja` | igual | RF-06 |
+| Tablero (ventas del día, órdenes abiertas, tiempo de entrega, alerta de existencia —agotados y en el mínimo de 3 piezas—, semáforo) | `/tablero` | Gerencias y Jefe de Refaccionaria | RF-26 |
+| Corte de caja diario por forma de pago, con efectivo contado y diferencia (el botón de guardar el corte se habilita solo si hay ventas del día) | `/caja` | igual | RF-06 |
 | Proveedores y compras (cada compra da entrada al inventario) | `/proveedores`, `/compras` | igual | RF-07, RF-10 |
 | Cotizaciones (precios congelados, vigencia, conversión a venta) | `/cotizaciones` | ventas | RF-05 |
 | Semáforo de desgaste, último servicio y mediciones; catálogo de componentes configurable | `/semaforo`, `/componentes` | todos menos Repartidor (catálogo: gerencias) | RF-19 a RF-22 |
@@ -44,9 +44,9 @@ py -m unittest discover -s tests -p "test_*.py"
 | Entregas de refacciones a domicilio (asignación y confirmación por el repartidor) | `/entregas` | asigna: gerencias/jefe; confirma: repartidor | RF-29, RF-18 |
 | Usuarios y roles | `/usuarios` | solo Gerente Principal | RF-28 |
 
-**Ticket de venta:** formato de punto de venta (folio, fecha, cajero, partidas, total en letras, pago y cambio, agradecimiento). Es un comprobante interno **sin valor fiscal**. Los datos del negocio se editan en `configuracion.bat` (`AIVAC_NEGOCIO`, `AIVAC_DIRECCION`, `AIVAC_TELEFONO`, `AIVAC_RFC`, `AIVAC_MENSAJE_TICKET`).
+**Ticket de venta:** formato de punto de venta (folio, fecha, cajero, partidas, total en letras, pago y devolución, agradecimiento). Es un comprobante interno **sin valor fiscal**. Los datos del negocio se editan en `configuracion.bat` (`AIVAC_NEGOCIO`, `AIVAC_DIRECCION`, `AIVAC_TELEFONO`, `AIVAC_RFC`, `AIVAC_MENSAJE_TICKET`).
 
-**Recordatorios e IA:** el semáforo siempre se calcula con reglas. Por defecto el mensaje sale de una plantilla. Si se definen `AIVAC_IA=1` y `ANTHROPIC_API_KEY`, la redacción se pide a la API de Claude (y si falla se usa la plantilla). *Esa conexión no se ha probado con una clave real.* **Recordatorios por correo:** en la pantalla Recordatorios se ve la lista de componentes en amarillo o rojo de clientes que aceptan notificaciones y tienen correo; se marcan las casillas (o el botón «Enviar» de cada fila) para elegir a quién se le manda. El sistema redacta el mensaje (plantilla, o IA si está configurada) y lo envía por SMTP (en Gmail, con «contraseña de aplicación»; prueba los puertos 587 y 465); el historial guarda enviado o fallido con el motivo. Cada componente se avisa una vez cada 30 días. Opcional: con `AIVAC_AUTO_RECORDATORIOS=1` el sistema también envía solo, cada 60 minutos (`AIVAC_INTERVALO_MIN`), a todos los que cumplan; por defecto está en 0. WhatsApp y SMS no se incluyen. *El envío se probó con un servidor simulado.*
+**Recordatorios e IA:** el semáforo siempre se calcula con reglas. Por defecto el mensaje sale de una plantilla. Si se definen `AIVAC_IA=1` y `ANTHROPIC_API_KEY`, la redacción se pide a la API de Claude (y si falla se usa la plantilla). *Esa conexión no se ha probado con una clave real.* **Recordatorios por correo:** en la pantalla Recordatorios se ve la lista de componentes en amarillo o rojo de clientes que aceptan notificaciones y tienen correo; se marcan las casillas (o el botón «Enviar» de cada fila) para elegir a quién se le manda. El sistema redacta el mensaje (plantilla, o IA si está configurada) y lo envía por SMTP (en Gmail, con «contraseña de aplicación»; prueba los puertos 587 y 465); el historial guarda enviado o fallido con el motivo. Cada componente se avisa una vez cada 30 días. Los componentes en **rojo** se avisan **automáticamente** (hilo de fondo cada 15 minutos, `AIVAC_INTERVALO_MIN`, y al abrir el tablero o registrar órdenes y mediciones); los **amarillos** los envía el personal a mano. Se apaga con `AIVAC_AUTO_RECORDATORIOS=0`; sin datos SMTP no se envía nada. WhatsApp y SMS no se incluyen. *El envío se probó con un servidor simulado.*
 
 **Semáforo automático:** al entregar una orden de trabajo, cada servicio renueva sus componentes (tabla `servicio_componente`: aceite → aceite de motor, balatas, bujías, bandas, amortiguadores y llantas) con el kilometraje y la fecha de esa orden; no hay que capturar nada. Así cualquier cliente con correo o teléfono y «acepta notificaciones» recibe sus avisos solo.
 

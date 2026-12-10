@@ -1,4 +1,4 @@
-AIVAC - Sistema Integral de Ventas y Almacen Castellanos (Sprints 1 a 5)
+AIVAC - Aplicacion Integral de Ventas y Almacen Castellanos (Sprints 1 a 5)
 ==================================================================
 
 REQUISITOS: Python 3.10 o mas nuevo y PostgreSQL 14 o mas nuevo (con pgAdmin).
@@ -18,6 +18,17 @@ SI YA TENIA UNA VERSION ANTERIOR: no necesita borrar la base. iniciar.bat ejecut
 (compras, cotizaciones, entregas, mediciones, corte de caja...) y llena la ficha de las refacciones existentes.
 Para ver los datos de ejemplo de los Sprints 4 y 5 en una base que ya tenia datos, ejecute otra vez cargar_datos.bat.
 
+AVISO DE EXISTENCIAS: todas las refacciones tienen el MISMO stock minimo: 3 piezas (ya no se captura por producto).
+  Cuando una refaccion llega a 3 piezas o se agota, sale una ventana emergente que dice que hay que comprar mas de ese producto
+  (con boton para registrar la compra) y se cierra con "Entendido". La ventana aparece en cuanto se abre la siguiente pantalla
+  (por ejemplo, justo despues de una venta) y se vuelve a mostrar si el producto se agota despues. El Tablero tambien muestra la
+  alerta de existencia (existencia/minimo). No hay modulo ni menu de notificaciones ni se envia correo.
+
+REGISTROS POR PAGINA: en cada lista (refacciones, existencias, clientes, vehiculos, ventas, ordenes...) elija 10, 25, 50 o 100.
+
+DATOS DE PRUEBA EN VOLUMEN: cargar_mil.bat carga 1,000 registros FICTICIOS (250 refacciones, clientes, vehiculos y ventas) para ver
+  la paginacion y las alertas con volumen. Se puede repetir sin duplicar y se quitan con la opcion Q. NO lo use en la base real.
+
 USUARIOS DE EJEMPLO (contrasena de todos: Demo2026!)
   gerente.admin      Gerente Administrativa: ventas, cotizaciones, caja, clientes, ordenes, semaforo, inventario, compras, entregas
   refacciones        Jefe de Refaccionaria:  igual que el anterior
@@ -29,8 +40,10 @@ DATOS DEL NEGOCIO EN EL TICKET: edite las lineas AIVAC_NEGOCIO, AIVAC_DIRECCION,
 AIVAC_MENSAJE_TICKET de configuracion.bat. El ticket es un comprobante interno sin valor fiscal.
 
 RECORDATORIOS AUTOMATICOS (correo minimo)
-  En Recordatorios usted elige a que clientes enviar (casillas o boton Enviar de cada fila). Si pone AIVAC_AUTO_RECORDATORIOS=1
-  en configuracion.bat, ademas el sistema envia solo cada 60 minutos a todos los que cumplan (use 0 mientras tenga datos de ejemplo).
+  Los componentes en ROJO se avisan AUTOMATICAMENTE por correo (la aplicacion revisa cada 15 minutos y al abrir el tablero o
+  registrar ordenes y mediciones) a los clientes que aceptan notificaciones y tienen correo. Los AMARILLOS los envia el personal a mano:
+  en Recordatorios elija a que clientes enviar (casillas o boton Enviar de cada fila). Para apagar el envio automatico ponga
+  AIVAC_AUTO_RECORDATORIOS=0 en configuracion.bat (AIVAC_INTERVALO_MIN cambia los minutos). Sin datos SMTP no se envia nada.
   1. Correo con Gmail: active la verificacion en 2 pasos de su cuenta y cree una "contrasena de aplicacion"
      (Cuenta de Google > Seguridad > Contrasenas de aplicaciones).
   2. En configuracion.bat llene: AIVAC_SMTP_HOST=smtp.gmail.com, AIVAC_SMTP_USUARIO=su_correo@gmail.com,
@@ -42,6 +55,7 @@ RECORDATORIOS AUTOMATICOS (correo minimo)
 IMPORTAR EL CATALOGO REAL DEL TALLER (cuando lo tengan)
   Prepare un archivo CSV (o Excel .xlsx) con las columnas de plantilla_catalogo.csv:
      codigo, nombre, categoria, proveedor, precio_compra, precio_venta, stock, stock_minimo
+  (la columna stock_minimo se ignora: el minimo es 3 para todos los productos)
   En una terminal, dentro de esta carpeta:
      call configuracion.bat
      %PY% import_catalogo.py mi_catalogo.csv --simular     (solo valida, no guarda)
