@@ -94,3 +94,62 @@ SELECT s.id_servicio, c.id_componente FROM servicio s JOIN componente c ON
    OR (c.nombre = 'Amortiguadores'    AND s.nombre ILIKE 'Cambio de amortiguadores%')
    OR (c.nombre = 'Neumáticos'        AND s.nombre ILIKE 'Cambio de llantas%')
 ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------
+-- Stock estándar y notificaciones de existencias.
+-- Todas las refacciones tienen el mismo stock mínimo: 3 piezas (no se captura por producto). Cuando la existencia
+-- baja al mínimo (3 o menos) o llega a cero, la base de datos deja un aviso pendiente y la aplicación lo muestra en una
+-- ventana emergente ("hay que comprar más de ..."); al recuperarse la existencia, el aviso se resuelve solo.
+-- ---------------------------------------------------------------------
+ALTER TABLE producto ALTER COLUMN stock_minimo SET DEFAULT 3;
+UPDATE producto SET stock_minimo = 3 WHERE stock_minimo <> 3;
+
+CREATE TABLE IF NOT EXISTS notificacion (
+    id_notificacion SERIAL PRIMARY KEY,
+    id_producto     INT          NOT NULL REFERENCES producto (id_producto) ON DELETE CASCADE,
+    tipo            VARCHAR(10)  NOT NULL CHECK (tipo IN ('agotado', 'minimo')),
+    mensaje         VARCHAR(250) NOT NULL,
+    stock_actual    INT          NOT NULL,
+    stock_minimo    INT          NOT NULL,
+    creada          TIMESTAMP    NOT NULL DEFAULT now(),
+    leida           BOOLEAN      NOT NULL DEFAULT FALSE,
+    resuelta        BOOLEAN      NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS ix_notificacion_abiertas ON notificacion (resuelta, leida);
+
+CREATE OR REPLACE FUNCTION fn_notificar_stock() RETURNS TRIGGER AS $$
+DECLARE
+    t VARCHAR(10);
+BEGIN
+    IF NEW.stock_actual = 0 THEN
+        t := 'agotado';
+    ELSIF NEW.stock_actual <= NEW.stock_minimo THEN
+        t := 'minimo';
+    ELSE
+        UPDATE notificacion SET resuelta = TRUE WHERE id_producto = NEW.id_producto AND NOT resuelta;
+        RETURN NEW;
+    END IF;
+    IF EXISTS (SELECT 1 FROM notificacion WHERE id_producto = NEW.id_producto AND tipo = t AND NOT resuelta) THEN
+        UPDATE notificacion SET stock_actual = NEW.stock_actual, stock_minimo = NEW.stock_minimo
+         WHERE id_producto = NEW.id_producto AND tipo = t AND NOT resuelta;
+        RETURN NEW;
+    END IF;
+    UPDATE notificacion SET resuelta = TRUE WHERE id_producto = NEW.id_producto AND NOT resuelta;
+    INSERT INTO notificacion (id_producto, tipo, mensaje, stock_actual, stock_minimo)
+    VALUES (NEW.id_producto, t,
+            CASE WHEN t = 'agotado'
+                 THEN format('Hay que comprar más de %s (%s): está agotado.', NEW.nombre, NEW.codigo)
+                 ELSE format('Hay que comprar más de %s (%s): quedan %s y el mínimo es %s.', NEW.nombre, NEW.codigo, NEW.stock_actual, NEW.stock_minimo) END,
+            NEW.stock_actual, NEW.stock_minimo);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_notificar_stock ON producto;
+CREATE TRIGGER trg_notificar_stock AFTER INSERT OR UPDATE OF stock_actual, stock_minimo ON producto
+    FOR EACH ROW EXECUTE FUNCTION fn_notificar_stock();
+
+-- Avisos de lo que ya está en el mínimo o agotado al actualizar la base de datos
+UPDATE producto SET stock_actual = stock_actual
+ WHERE stock_actual <= stock_minimo
+   AND NOT EXISTS (SELECT 1 FROM notificacion n WHERE n.id_producto = producto.id_producto AND NOT n.resuelta);

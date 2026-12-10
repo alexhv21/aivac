@@ -24,8 +24,11 @@ set "AIVAC_SMTP_HOST="
 set "AIVAC_SMTP_PUERTO=587"
 set "AIVAC_SMTP_USUARIO="
 set "AIVAC_SMTP_CLAVE="
-rem  Envio automatico cada hora a TODOS los que cumplan (0 = no, usted elige a quien enviar; 1 = si). Dejelo en 0 mientras use datos de ejemplo.
-set "AIVAC_AUTO_RECORDATORIOS=0"
+rem  Envio automatico de los recordatorios en ROJO (1 = si, 0 = no). Los AMARILLOS siempre los envia el personal a mano.
+rem  La aplicacion revisa cada AIVAC_INTERVALO_MIN minutos. Para enviar hace falta llenar los datos SMTP de arriba.
+rem  Con los clientes de ejemplo (correos ficticios) deje 0 si ya configuro el correo.
+set "AIVAC_AUTO_RECORDATORIOS=1"
+set "AIVAC_INTERVALO_MIN=15"
 
 set "AIVAC_DSN=dbname=%BD_NOMBRE% user=%BD_USUARIO% password=%BD_CLAVE% host=%BD_HOST% port=%BD_PUERTO%"
 

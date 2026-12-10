@@ -48,6 +48,36 @@ def nombre(valor, etiqueta, err, obligatorio=True, minimo=3, maximo=100):
     return v
 
 
+MARCAS = ("Acura", "Alfa Romeo", "Audi", "Buick", "BYD", "BMW", "Cadillac", "Chery", "Chevrolet", "Chirey", "Chrysler", "Dodge", "DS", "Fiat",
+          "Ford", "Geely", "GMC", "Great Wall", "Honda", "Hyundai", "Infiniti", "Isuzu", "JAC", "Jaguar", "Jeep", "Kia", "Land Rover", "Lexus",
+          "Lincoln", "Mazda", "Mercedes-Benz", "MG", "Mini", "Mitsubishi", "Nissan", "Peugeot", "Porsche", "Ram", "Renault", "Seat",
+          "Smart", "Subaru", "Suzuki", "Tesla", "Toyota", "Volkswagen", "Volvo")
+_MARCA_CANON = {m.lower(): m for m in MARCAS}
+PAT_MARCA = re.compile(r"^[%s][%s .\-]*$" % (LETRAS, LETRAS))
+
+
+def marca(valor, etiqueta, err, obligatorio=True, maximo=30):
+    """Marca de vehículo: solo letras (con acentos), espacio, punto y guion; sin números ni letras repetidas tres veces seguidas.
+    Si es una marca conocida se guarda con su escritura oficial (nissan → Nissan, bmw → BMW)."""
+    v = re.sub(r"\s+", " ", (valor or "").strip())
+    if not v:
+        if obligatorio:
+            raise err(_oblig(etiqueta))
+        return None
+    if len(v) < 2:
+        raise err("%s debe tener al menos 2 caracteres." % etiqueta)
+    if len(v) > maximo:
+        raise err("%s no puede tener más de %d caracteres." % (etiqueta, maximo))
+    if not PAT_MARCA.match(v) or len(re.findall("[%s]" % LETRAS, v)) < 2:
+        raise err("%s solo puede llevar letras (por ejemplo Nissan o Mercedes-Benz); no use números ni símbolos." % etiqueta)
+    if re.search(r"([%s])\1\1" % LETRAS, v, re.IGNORECASE):
+        raise err("%s no parece válida: tiene la misma letra repetida tres veces seguidas." % etiqueta)
+    canon = _MARCA_CANON.get(v.lower())
+    if canon:
+        return canon
+    return " ".join(p if (len(p) <= 3 and p.isupper()) else p[:1].upper() + p[1:].lower() for p in v.split(" "))
+
+
 def libre(valor, etiqueta, err, maximo, obligatorio=False):
     """Texto libre (observaciones, características...): puede tener varias líneas."""
     v = (valor or "").strip()

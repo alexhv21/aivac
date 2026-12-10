@@ -116,7 +116,7 @@ def guardar_vehiculo(conn, datos, id_vehiculo=None):
     """Crea o actualiza un vehículo. Las placas son únicas y se guardan en mayúsculas."""
     id_cliente = _entero(datos.get("id_cliente"), "El cliente", 1)
     placas = validar.placas(datos.get("placas"), "Las placas", TallerError)
-    marca = validar.texto(datos.get("marca"), "La marca", TallerError, obligatorio=True, minimo=2, maximo=30)
+    marca = validar.marca(datos.get("marca"), "La marca", TallerError)
     modelo = validar.texto(datos.get("modelo"), "El modelo", TallerError, obligatorio=True, minimo=1, maximo=40)
     anio = validar.entero(datos.get("anio"), "El año", TallerError, 1950, validar.anio_valido())
     uso = datos.get("tipo_uso") or "particular"

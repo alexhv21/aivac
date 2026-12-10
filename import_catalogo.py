@@ -6,7 +6,7 @@ Uso:
     python import_catalogo.py catalogo.csv --simular       # solo valida; no guarda nada
 
 Columnas de refacciones (la primera fila son los encabezados; el orden no importa):
-    codigo, nombre, categoria, proveedor, precio_compra, precio_venta, stock, stock_minimo
+    codigo, nombre, categoria, proveedor, precio_compra, precio_venta, stock, stock_minimo   (stock_minimo se ignora: el mínimo es 3 para todos)
 Columnas de servicios:
     nombre, precio_base
 
@@ -24,6 +24,7 @@ import re
 import sys
 from decimal import Decimal, InvalidOperation
 
+import catalogo
 import db
 
 ENCABEZADOS_PRODUCTO = ("codigo", "nombre", "categoria", "proveedor", "precio_compra", "precio_venta", "stock", "stock_minimo")
@@ -94,9 +95,9 @@ def importar_productos(conn, filas, id_usuario, simular=False):
         compra = _dinero(f.get("precio_compra"), "precio_compra", errores, i, obligatorio=False)
         venta = _dinero(f.get("precio_venta"), "precio_venta", errores, i)
         stock = _dinero(f.get("stock"), "stock", errores, i)
-        minimo = _dinero(f.get("stock_minimo"), "stock_minimo", errores, i, obligatorio=False)
-        if stock != stock.to_integral_value() or minimo != minimo.to_integral_value():
-            errores.append("Fila %d: stock y stock_minimo deben ser enteros." % i)
+        minimo = Decimal(catalogo.STOCK_MINIMO_ESTANDAR)        # mínimo único (3) para todos; la columna stock_minimo, si viene, se ignora
+        if stock != stock.to_integral_value():
+            errores.append("Fila %d: stock debe ser entero." % i)
         preparadas.append((codigo, (f.get("nombre") or "").strip()[:100], (f.get("categoria") or "").strip()[:50],
                            (f.get("proveedor") or "").strip()[:100], compra, venta, int(stock), int(minimo)))
     if errores:

@@ -20,7 +20,7 @@
 <div class="t-linea"></div>
 <div class="t-dato"><span>Forma de pago</span><span>{{ cab.forma_pago|capitalize }}</span></div>
 {% if cab.monto_recibido is not none %}<div class="t-dato"><span>Efectivo recibido</span><span id="recibido">${{ '{:,.2f}'.format(cab.monto_recibido) }}</span></div>
-<div class="t-dato"><span><b>Su cambio</b></span><b id="cambio">${{ '{:,.2f}'.format(cab.cambio) }}</b></div>{% endif %}
+<div class="t-dato"><span><b>Su devolución</b></span><b id="cambio">${{ '{:,.2f}'.format(cab.cambio) }}</b></div>{% endif %}
 <div class="t-linea"></div>
 <div class="t-gracias">¡GRACIAS POR SU COMPRA!</div>
 <div class="t-pie">{{ negocio.mensaje }}</div>

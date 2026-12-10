@@ -4,7 +4,9 @@
 <div class="kpi"><span>Ventas de hoy</span><b>{{ t.ventas_hoy.total|mx }}</b><small>{{ t.ventas_hoy.n }} venta(s)</small></div>
 <div class="kpi"><span>Órdenes abiertas</span><b>{{ (t.ordenes.get('abierta',0) + t.ordenes.get('en_proceso',0)) }}</b><small>{{ t.ordenes.get('abierta',0) }} abiertas · {{ t.ordenes.get('en_proceso',0) }} en proceso · {{ t.ordenes.get('terminada',0) }} por entregar</small></div>
 <div class="kpi"><span>Tiempo promedio de entrega</span><b>{% if t.entrega_horas is not none %}{% if t.entrega_horas >= 48 %}{{ '%.1f' % (t.entrega_horas / 24) }} días{% else %}{{ '%.1f' % t.entrega_horas }} h{% endif %}{% else %}—{% endif %}</b><small>{{ t.entregadas }} orden(es) entregadas</small></div>
-<div class="kpi {{ 'alerta' if t.reabasto_n }}"><span>Alertas de reabasto</span><b>{{ t.reabasto_n }}</b><small>refacciones en o bajo el mínimo</small></div></div>
+<div class="kpi {{ 'alerta' if t.reabasto_n }}"><span>Alertas de existencia</span><b>{{ t.reabasto_n }}</b><small>{{ t.agotados_n }} agotada(s) · {{ t.minimo_n }} en el stock mínimo</small></div></div>
+{% if t.reabasto_n %}<div class="aviso err"><b>Alerta de existencia:</b> {% if t.agotados_n %}{{ t.agotados_n }} producto(s) agotado(s){% endif %}{% if t.agotados_n and t.minimo_n %} y {% endif %}{% if t.minimo_n %}{{ t.minimo_n }} en el stock mínimo{% endif %}.
+<a href="{{ url_for('ver_inventario', estatus='reabastecer') }}">Ver las refacciones por comprar →</a></div>{% endif %}
 <div class="dos">
 <div class="tarjeta"><h3>Ventas de los últimos 7 días</h3>
 {% set mx = (t.semana|map(attribute='total')|max) or 1 %}<div class="barras">{% for d in t.semana %}<div class="barra"><div class="col" style="height:{{ (d.total / mx * 100)|round|int }}%" title="{{ d.total|mx }}"></div><small>{{ d.dia.strftime('%d/%m') }}</small></div>{% endfor %}</div></div>
@@ -12,9 +14,9 @@
 {% else %}<tr><td style="color:#5b6b86">Aún no hay ventas hoy.</td></tr>{% endfor %}</table>
 <p style="margin-bottom:0"><a href="{{ url_for('corte_caja') }}">Ir al corte de caja →</a></p></div></div>
 <div class="dos">
-<div class="tarjeta"><h3>Refacciones por reabastecer</h3><table><tr><th>Código</th><th>Refacción</th><th class="num">Existencia</th><th class="num">Mínimo</th></tr>
-{% for r in t.reabasto %}<tr><td style="white-space:nowrap">{{ r.codigo }}</td><td>{{ r.nombre }}</td><td class="num">{{ r.stock_actual }}</td><td class="num">{{ r.stock_minimo }}</td></tr>
-{% else %}<tr><td colspan="4">Todo en orden.</td></tr>{% endfor %}</table>{% if t.reabasto_n > 6 %}<p><a href="{{ url_for('ver_inventario', estatus='reabastecer') }}">Ver las {{ t.reabasto_n }} →</a></p>{% endif %}</div>
+<div class="tarjeta"><h3>Alerta de existencia: por reabastecer</h3><table><tr><th>Código</th><th>Refacción</th><th class="num">Existencia / mínimo</th><th>Aviso</th></tr>
+{% for r in t.alertas %}<tr><td style="white-space:nowrap">{{ r.codigo }}</td><td>{{ r.nombre }}</td><td class="num"><b>{{ r.stock_actual }}/{{ r.stock_minimo }}</b></td><td><span class="pill {{ 'rojo' if r.agotado else 'amarillo' }}">{{ 'Agotado' if r.agotado else 'Stock mínimo' }}</span></td></tr>
+{% else %}<tr><td colspan="4">Todo en orden: ninguna refacción está en el mínimo.</td></tr>{% endfor %}</table>{% if t.reabasto_n > 8 %}<p style="margin-bottom:0"><a href="{{ url_for('ver_inventario', estatus='reabastecer') }}">Ver las {{ t.reabasto_n }} →</a></p>{% endif %}</div>
 <div class="tarjeta"><h3>Semáforo de desgaste</h3><div class="semaf">
 <a href="{{ url_for('ver_semaforo', estado='rojo') }}" class="pill rojo">Rojo · {{ t.semaforo.get('rojo', 0) }}</a>
 <a href="{{ url_for('ver_semaforo', estado='amarillo') }}" class="pill amarillo">Amarillo · {{ t.semaforo.get('amarillo', 0) }}</a>

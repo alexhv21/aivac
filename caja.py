@@ -30,6 +30,15 @@ def tablero(cur):
     r["reabasto_n"] = cur.fetchone()["n"]
     cur.execute("SELECT codigo, nombre, stock_actual, stock_minimo FROM v_alerta_reabasto ORDER BY stock_actual - stock_minimo, nombre LIMIT 6")
     r["reabasto"] = cur.fetchall()
+    # Alerta de existencias: agotados primero y después los que están en el stock mínimo
+    cur.execute("""SELECT COUNT(*) FILTER (WHERE stock_actual = 0) AS agotados,
+                          COUNT(*) FILTER (WHERE stock_actual > 0) AS minimo FROM v_alerta_reabasto""")
+    n = cur.fetchone()
+    r["agotados_n"], r["minimo_n"] = n["agotados"], n["minimo"]
+    cur.execute("""SELECT codigo, nombre, stock_actual, stock_minimo, (stock_actual = 0) AS agotado FROM v_alerta_reabasto
+                    ORDER BY (stock_actual = 0) DESC, stock_actual - stock_minimo, nombre LIMIT 8""")
+    r["alertas"] = cur.fetchall()
+
     cur.execute("SELECT estado, COUNT(*) AS n FROM v_semaforo_desgaste GROUP BY estado")
     r["semaforo"] = {f["estado"]: f["n"] for f in cur.fetchall()}
     cur.execute("SELECT COUNT(*) AS n FROM entrega WHERE estatus = 'pendiente'")
@@ -80,6 +89,8 @@ def registrar_corte(conn, id_usuario, fecha, efectivo_contado, observaciones="")
     cur = conn.cursor()
     try:
         c = corte(cur, fecha)
+        if not c["ventas"]:
+            raise CajaError("No hay ventas registradas el %s: no hay nada que cortar." % fecha.strftime("%d/%m/%Y"))
         dif = contado - c["efectivo"]
         cur.execute("""INSERT INTO corte_caja (fecha, id_usuario, total_sistema, efectivo_sistema, efectivo_contado, diferencia, observaciones)
                        VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id_corte""",

@@ -1,5 +1,5 @@
 -- =====================================================================
--- AIVAC - Sistema Integral de Ventas y Almacén Castellanos
+-- AIVAC - Aplicación Integral de Ventas y Almacén Castellanos
 -- Script de creación de la base de datos (PostgreSQL)
 -- Proyecto integrador - Gestión de Proyectos de Software
 -- Instituto Tecnológico de Oaxaca - Equipo 1

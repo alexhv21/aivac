@@ -4,7 +4,7 @@
 <div><select name="estatus" style="width:100%" aria-label="Estatus"><option value="">Todas</option>{% for e,t in (('pendiente','Pendientes'),('entregada','Entregadas'),('no_entregada','No entregadas')) %}<option value="{{ e }}" {{ 'selected' if estatus==e }}>{{ t }}</option>{% endfor %}</select></div>
 <div style="flex:0 0 auto"><button type="submit">Filtrar</button>{% if puede_asignar %} <a href="{{ url_for('nueva_entrega') }}"><button type="button" class="sec">+ Asignar entrega</button></a>{% endif %}</div></form></div>
 {% for f in filas %}<div class="tarjeta entrega"><div class="fila" style="align-items:flex-start"><div style="flex:2"><b>{{ f.folio|upper }}</b> · {{ f.cliente }}<br><span style="color:#5b6b86">Destino: {{ f.destino }}</span><br>
-<small>{% if not solo_mias %}Repartidor: {{ f.repartidor }} · {% endif %}Asignada: {{ f.fecha_asignacion|fh }}{% if f.placas %} · Unidad {{ f.placas }}{% endif %}</small></div>
+<small>{% if not solo_mias %}Repartidor: {{ f.repartidor }} · {% endif %}Asignada: {{ f.fecha_asignacion|fh }}</small></div>
 <div style="flex:0 0 auto"><span class="pill {{ {'pendiente':'amarillo','entregada':'verde','no_entregada':'rojo'}[f.estatus] }}">{{ {'pendiente':'Pendiente','entregada':'Entregada','no_entregada':'No entregada'}[f.estatus] }}</span></div></div>
 {% if f.estatus == 'pendiente' %}<form method="post" action="{{ url_for('confirmar_entrega', id_entrega=f.id_entrega) }}" class="validar" novalidate style="margin-top:8px">
 <div class="fila"><div style="flex:2"><label for="ob{{ f.id_entrega }}">Observaciones</label><input type="text" id="ob{{ f.id_entrega }}" name="observaciones" maxlength="300" data-v="libre" data-et="Las observaciones"></div></div>

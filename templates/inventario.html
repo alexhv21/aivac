@@ -4,8 +4,8 @@
 <div><label for="estatus" style="margin-top:0">Estatus</label><select id="estatus" name="estatus" style="width:100%"><option value="">Todos</option>{% for e in estatuses %}<option value="{{ e }}" {{ 'selected' if estatus==e }}>{{ e|capitalize }}</option>{% endfor %}</select></div>
 <div style="flex:0 0 auto"><button type="submit">Buscar</button>{% if q or estatus %} <a href="{{ url_for('ver_inventario') }}">Limpiar</a>{% endif %}</div></form></div>
 <div class="tarjeta"><table>
-<tr><th>Código</th><th>Refacción</th><th class="num">Existencia</th><th class="num">Mínimo</th><th>Estatus</th></tr>
-{% for f in filas %}<tr><td>{{ f.codigo }}</td><td>{{ f.nombre }}</td><td class="num"><b>{{ f.stock_actual }}</b></td><td class="num">{{ f.stock_minimo }}</td>
-<td><span class="pill {{ 'suficiente' if f.estatus=='suficiente' else 'proximo' if f.estatus=='próximo al mínimo' else 'reabastecer' }}">{{ f.estatus }}</span></td></tr>{% else %}<tr><td colspan="5">No se encontraron refacciones con ese filtro.</td></tr>{% endfor %}
+<tr><th>Código</th><th>Refacción</th><th class="num">Existencia / mínimo</th><th>Estatus</th></tr>
+{% for f in filas %}<tr><td>{{ f.codigo }}</td><td>{{ f.nombre }}</td><td class="num"><b>{{ f.stock_actual }}/{{ f.stock_minimo }}</b></td>
+<td><span class="pill {{ 'suficiente' if f.estatus=='suficiente' else 'proximo' if f.estatus=='próximo al mínimo' else 'reabastecer' }}">{{ f.estatus }}</span></td></tr>{% else %}<tr><td colspan="4">No se encontraron refacciones con ese filtro.</td></tr>{% endfor %}
 </table></div>
 {% include "_paginacion.html" %}{% endblock %}

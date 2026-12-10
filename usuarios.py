@@ -34,8 +34,9 @@ def contrasena(valor, err=UsuarioError):
     v = valor or ""
     if len(v) < 8 or len(v) > 64:
         raise err("La contraseña debe tener entre 8 y 64 caracteres.")
-    if not re.search(r"[A-Za-z]", v) or not re.search(r"[0-9]", v):
-        raise err("La contraseña debe incluir letras y números.")
+    if not (re.search(r"[a-záéíóúñ]", v) and re.search(r"[A-ZÁÉÍÓÚÑ]", v) and re.search(r"[0-9]", v)
+            and re.search(r"[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ]", v)):
+        raise err("La contraseña debe combinar mayúsculas, minúsculas, números y signos especiales (por ejemplo: ! @ # $ % & *).")
     if " " in v:
         raise err("La contraseña no puede llevar espacios.")
     return v
